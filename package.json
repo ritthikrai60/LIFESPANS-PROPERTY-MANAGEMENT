@@ -1,0 +1,25 @@
+{
+  "name": "veda-ops-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Facility Management, CMMS, QR Checklists, Requests, Procurement & Staff Operations Platform for Veda Siam",
+  "scripts": {
+    "dev:api": "node server/index.mjs",
+    "dev:ui": "vite --port 5181",
+    "dev": "npx concurrently -k -n API,UI -c cyan,green \"npm run dev:api\" \"npm run dev:ui\"",
+    "build": "vite build",
+    "db:migrate": "node db/run-migrations.mjs",
+    "db:import-aspans": "node db/migrate-from-aspans.mjs"
+  },
+  "dependencies": {
+    "lucide-vue-next": "^0.468.0",
+    "pg": "^8.13.1",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "concurrently": "^9.1.2",
+    "vite": "^6.0.11"
+  }
+}
