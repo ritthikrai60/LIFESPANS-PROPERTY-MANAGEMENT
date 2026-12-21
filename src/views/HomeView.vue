@@ -1,21 +1,22 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { ClipboardList, Users, Wrench, QrCode, ShoppingCart } from 'lucide-vue-next'
+import { ClipboardList, Users, Wrench, QrCode, ShoppingCart, AlertTriangle, CheckCircle2 } from 'lucide-vue-next'
 import { t } from '../i18n/index.js'
 import { authState, hasRole } from '../stores/auth.js'
 import { apiRequest } from '../api/client.js'
 
-const emit = defineEmits(['open-module'])
+const emit = defineEmits(['open-module', 'quick-repair'])
 
 const search = ref('')
 const summary = ref(null)
+const roleMode = ref('admin') // 'admin' | 'housekeeping' | 'technician'
 
 onMounted(async () => {
   try {
     const res = await apiRequest('/api/dashboard/summary')
     summary.value = res.summary
   } catch {
-    // non-fatal on initial load
+    // non-fatal
   }
 })
 
@@ -95,6 +96,71 @@ const moduleCards = computed(() => {
       </div>
     </div>
 
+    <div class="mode-pills">
+      <button type="button" class="pill-btn" :class="{ active: roleMode === 'admin' }" @click="roleMode = 'admin'">
+        {{ t.roleModes.admin }}
+      </button>
+      <button type="button" class="pill-btn" :class="{ active: roleMode === 'housekeeping' }" @click="roleMode = 'housekeeping'">
+        {{ t.roleModes.housekeeping }}
+      </button>
+      <button type="button" class="pill-btn" :class="{ active: roleMode === 'technician' }" @click="roleMode = 'technician'">
+        {{ t.roleModes.technician }}
+      </button>
+    </div>
+
+    <!-- Housekeeping Role-First Mode -->
+    <div v-if="roleMode === 'housekeeping'" class="surface-card" style="padding: 24px">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+        <button
+          type="button"
+          class="btn-primary"
+          style="padding: 22px; font-size: 17px; border-radius: 14px"
+          @click="emit('open-module', 'inspections')"
+        >
+          <QrCode :size="24" />
+          <span>สแกน QR / เริ่มตรวจห้อง</span>
+        </button>
+        <button
+          type="button"
+          class="btn-secondary"
+          style="padding: 22px; font-size: 16px; border-radius: 14px; border-color: #fca5a5; color: #b91c1c; background: #fef2f2"
+          @click="emit('quick-repair')"
+        >
+          <AlertTriangle :size="22" />
+          <span>เจอของเสีย! แจ้งซ่อมด่วน</span>
+        </button>
+      </div>
+      <div v-if="summary" style="margin-top: 18px; display: flex; gap: 20px; flex-wrap: wrap; font-size: 14px; color: #475569">
+        <span><CheckCircle2 :size="16" style="vertical-align: middle; color: #16a34a" /> ตรวจแล้ววันนี้: <strong>{{ summary.inspections.roundsToday }}</strong> รอบ</span>
+        <span>ห้อง/พื้นที่ทั้งหมด: <strong>{{ summary.inspections.rooms }}</strong> ห้อง</span>
+      </div>
+    </div>
+
+    <!-- Technician Role-First Mode -->
+    <div v-else-if="roleMode === 'technician'" class="surface-card" style="padding: 24px">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+        <button
+          type="button"
+          class="btn-primary"
+          style="padding: 20px; font-size: 16px"
+          @click="emit('open-module', 'requests')"
+        >
+          <ClipboardList :size="22" />
+          <span>ดูคิวงานซ่อม ({{ summary?.requests?.open || 0 }} งานเปิด)</span>
+        </button>
+        <button
+          type="button"
+          class="btn-secondary"
+          style="padding: 20px; font-size: 16px; border-color: #86efac; color: #15803d; background: #f0fdf4"
+          @click="emit('open-module', 'ppr')"
+        >
+          <Wrench :size="22" />
+          <span>งานบำรุงรักษา PPR ({{ summary?.ppr?.overdue || 0 }} เกินกำหนด)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Executive KPI Grid -->
     <div v-if="summary" class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-label">{{ t.kpi.openTickets }}</div>
@@ -119,6 +185,10 @@ const moduleCards = computed(() => {
       <div class="kpi-card">
         <div class="kpi-label">{{ t.kpi.roomsTotal }}</div>
         <div class="kpi-value">{{ summary.inspections.rooms }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">{{ t.kpi.roundsToday }}</div>
+        <div class="kpi-value success">{{ summary.inspections.roundsToday }}</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">{{ t.kpi.staffTotal }}</div>

@@ -1,0 +1,179 @@
+import { query } from './db.mjs'
+import { requireAuth, requireRole } from './auth.mjs'
+
+const DEFAULT_ALERT_SETTINGS = {
+  telegramEnabled: false,
+  telegramBotToken: '',
+  telegramChatId: '',
+  lineEnabled: false,
+  lineNotifyToken: '',
+  whatsappWebhookUrl: '',
+  slaWarningHours: 2,
+  slaEscalationHours: 24
+}
+
+export async function getAlertSettings() {
+  try {
+    const res = await query("SELECT value_json FROM alert_settings WHERE key = 'channels'")
+    if (res.rowCount > 0) {
+      return { ...DEFAULT_ALERT_SETTINGS, ...(res.rows[0].value_json || {}) }
+    }
+  } catch {
+    // ignore if table not ready
+  }
+  return { ...DEFAULT_ALERT_SETTINGS }
+}
+
+export async function createNotification(userId, { title, body = '', category = 'system', entity_type = '', entity_id = '' }, broadcastFn = null) {
+  try {
+    const ins = await query(
+      `INSERT INTO notifications (user_id, title, body, category, entity_type, entity_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [userId, title, body, category, entity_type, String(entity_id || '')]
+    )
+    const row = ins.rows[0]
+    if (broadcastFn) {
+      broadcastFn('notification', row, userId)
+    }
+    return row
+  } catch {
+    return null
+  }
+}
+
+export async function notifyRoleUsers(roleCodes, payload, broadcastFn = null) {
+  try {
+    const res = await query(
+      `SELECT DISTINCT user_id FROM user_roles WHERE role_code = ANY($1::text[])`,
+      [roleCodes]
+    )
+    for (const r of res.rows) {
+      await createNotification(r.user_id, payload, broadcastFn)
+    }
+  } catch {
+    // non-fatal
+  }
+}
+
+export async function dispatchExternalAlert({ channel = 'SYSTEM', recipient = '', title, message }) {
+  const cfg = await getAlertSettings()
+  let status = 'logged'
+
+  try {
+    if (channel === 'TELEGRAM' && cfg.telegramEnabled && cfg.telegramBotToken && cfg.telegramChatId) {
+      const resp = await fetch(`https://api.telegram.org/bot${cfg.telegramBotToken}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: cfg.telegramChatId,
+          text: `${title}\n${message}`
+        }),
+        signal: AbortSignal.timeout(6000)
+      })
+      status = resp.ok ? 'sent' : `failed_${resp.status}`
+    } else if (channel === 'LINE' && cfg.lineEnabled && cfg.lineNotifyToken) {
+      const resp = await fetch('https://notify-api.line.me/api/notify', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${cfg.lineNotifyToken}`,
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({ message: `\n${title}\n${message}` }).toString(),
+        signal: AbortSignal.timeout(6000)
+      })
+      status = resp.ok ? 'sent' : `failed_${resp.status}`
+    } else if (channel === 'WHATSAPP' && cfg.whatsappWebhookUrl) {
+      const resp = await fetch(cfg.whatsappWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, message }),
+        signal: AbortSignal.timeout(6000)
+      })
+      status = resp.ok ? 'sent' : `failed_${resp.status}`
+    }
+  } catch {
+    status = 'error'
+  }
+
+  try {
+    await query(
+      `INSERT INTO alert_logs (channel, recipient, title, message, status) VALUES ($1, $2, $3, $4, $5)`,
+      [channel, recipient, title, message, status]
+    )
+  } catch {
+    // non-fatal
+  }
+  return status
+}
+
+export async function handleAlertRoutes(req, res, pathname, { readJsonBody, sendJson, broadcastSseEvent }) {
+  if (req.method === 'GET' && pathname === '/api/notifications') {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    const list = await query(
+      `SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 30`,
+      [user.id]
+    )
+    const unreadRes = await query(
+      `SELECT COUNT(*)::int AS cnt FROM notifications WHERE user_id = $1 AND is_read = FALSE`,
+      [user.id]
+    )
+    return sendJson(res, 200, {
+      ok: true,
+      items: list.rows,
+      unreadCount: unreadRes.rows[0]?.cnt || 0
+    })
+  }
+
+  if (req.method === 'POST' && pathname === '/api/notifications/read-all') {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    await query(`UPDATE notifications SET is_read = TRUE WHERE user_id = $1 AND is_read = FALSE`, [user.id])
+    return sendJson(res, 200, { ok: true })
+  }
+
+  if (req.method === 'GET' && pathname === '/api/alerts/settings') {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    const settings = await getAlertSettings()
+    return sendJson(res, 200, { ok: true, settings })
+  }
+
+  if (req.method === 'PUT' && pathname === '/api/alerts/settings') {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    if (!requireRole(user, ['admin'])) {
+      return sendJson(res, 403, { error: 'Admin role required' })
+    }
+    const body = await readJsonBody(req)
+    const merged = { ...DEFAULT_ALERT_SETTINGS, ...(body || {}) }
+    await query(
+      `INSERT INTO alert_settings (key, value_json, updated_at)
+       VALUES ('channels', $1::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = NOW()`,
+      [JSON.stringify(merged)]
+    )
+    return sendJson(res, 200, { ok: true, settings: merged })
+  }
+
+  if (req.method === 'GET' && pathname === '/api/alerts/logs') {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    const logs = await query('SELECT * FROM alert_logs ORDER BY created_at DESC LIMIT 40')
+    return sendJson(res, 200, { ok: true, items: logs.rows })
+  }
+
+  if (req.method === 'POST' && pathname === '/api/alerts/test') {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    const title = '🔔 ทดสอบการแจ้งเตือน Veda Ops'
+    const message = `ส่งทดสอบโดย ${user.display_name || user.username} (${new Date().toLocaleTimeString('th-TH')})`
+    await createNotification(user.id, { title, body: message, category: 'alert' }, broadcastSseEvent)
+    await dispatchExternalAlert({ channel: 'TELEGRAM', title, message })
+    await dispatchExternalAlert({ channel: 'LINE', title, message })
+    return sendJson(res, 200, { ok: true })
+  }
+
+  return false
+}

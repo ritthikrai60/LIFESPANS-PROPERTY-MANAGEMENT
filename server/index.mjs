@@ -7,10 +7,16 @@ import { checkDbHealth, closePool } from './db.mjs'
 import { authenticateRequest } from './auth.mjs'
 import { handleAuthRoutes } from './routes/auth.mjs'
 import { handleDashboardRoutes } from './routes/dashboard.mjs'
+import { handleUploadRoutes, serveUpload, UPLOAD_DIR } from './upload.mjs'
+import { handleAlertRoutes } from './alerts.mjs'
+import { handleTicketRoutes } from './routes/tickets.mjs'
+import { handleUserRoutes } from './routes/users.mjs'
+import { handlePprRoutes } from './routes/ppr.mjs'
+import { handleChecklistRoutes } from './routes/checklists.mjs'
+import { handleProcurementRoutes } from './routes/procurement.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DIST_DIR = path.resolve(__dirname, '..', 'dist')
-const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || path.resolve(__dirname, '..', 'uploads'))
 fs.mkdirSync(UPLOAD_DIR, { recursive: true })
 
 const MIME_TYPES = {
@@ -55,7 +61,7 @@ async function readJsonBody(req) {
   let size = 0
   for await (const chunk of req) {
     size += chunk.length
-    if (size > 5 * 1024 * 1024) throw new Error('Request body too large')
+    if (size > 12 * 1024 * 1024) throw new Error('Request body too large')
     chunks.push(chunk)
   }
   const raw = Buffer.concat(chunks).toString('utf8').trim()
@@ -171,9 +177,46 @@ const server = http.createServer(async (req, res) => {
       if (handled !== false) return
     }
 
+    if (pathname.startsWith('/api/uploads')) {
+      const handled = await handleUploadRoutes(req, res, pathname, { readJsonBody, sendJson })
+      if (handled !== false) return
+    }
+
+    if (pathname.startsWith('/api/notifications') || pathname.startsWith('/api/alerts')) {
+      const handled = await handleAlertRoutes(req, res, pathname, { readJsonBody, sendJson, broadcastSseEvent })
+      if (handled !== false) return
+    }
+
+    if (pathname.startsWith('/api/tickets')) {
+      const handled = await handleTicketRoutes(req, res, pathname, url, { readJsonBody, sendJson, broadcastSseEvent })
+      if (handled !== false) return
+    }
+
+    if (pathname.startsWith('/api/users')) {
+      const handled = await handleUserRoutes(req, res, pathname, { readJsonBody, sendJson })
+      if (handled !== false) return
+    }
+
+    if (pathname.startsWith('/api/ppr')) {
+      const handled = await handlePprRoutes(req, res, pathname, { readJsonBody, sendJson })
+      if (handled !== false) return
+    }
+
+    if (pathname.startsWith('/api/checklists')) {
+      const handled = await handleChecklistRoutes(req, res, pathname, url, { readJsonBody, sendJson, broadcastSseEvent })
+      if (handled !== false) return
+    }
+
+    if (pathname.startsWith('/api/procurement')) {
+      const handled = await handleProcurementRoutes(req, res, pathname, { readJsonBody, sendJson, broadcastSseEvent })
+      if (handled !== false) return
+    }
+
     if (pathname.startsWith('/api/')) {
       return sendJson(res, 404, { error: 'API endpoint not found', path: pathname })
     }
+
+    if (serveUpload(req, res, pathname)) return
 
     if (serveStaticAsset(req, res, pathname)) return
 
