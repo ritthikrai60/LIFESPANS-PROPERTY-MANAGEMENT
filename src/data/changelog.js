@@ -1,6 +1,6 @@
 export const APP_INFO = {
   name: 'Veda Ops Platform',
-  version: 'v0.5.3',
+  version: 'v0.5.4',
   releaseDate: '2026-12-21',
   stack: 'Vue 3 · Vite · Node.js · PostgreSQL 16 · Offline PWA',
   repoUrl: 'https://github.com/ritthikrai60/LIFESPANS-PROPERTY-MANAGEMENT'
@@ -8,9 +8,39 @@ export const APP_INFO = {
 
 export const CHANGELOG = [
   {
-    version: 'v0.5.3',
+    version: 'v0.5.4',
     date: '2026-12-21',
     tag: 'Latest',
+    title: {
+      th: 'อัปเกรดเป็น ZXing-C++ WASM + รองรับ Barcode 1D & ปุ่มไฟฉาย',
+      en: 'ZXing-C++ WASM Scanner, 1D Barcode Support & Torch Toggle',
+      ru: 'Сканер ZXing-C++ WASM, поддержка 1D-штрихкодов и фонарик'
+    },
+    highlights: {
+      th: [
+        'เปลี่ยนจาก jsQR มาใช้ barcode-detector (ZXing-C++ WebAssembly) แม่นขึ้นมากในที่แสงน้อย/เอียง/เบลอ',
+        'โฮสต์ไฟล์ zxing_reader.wasm ภายในระบบ (/wasm/zxing_reader.wasm) ใช้งานออฟไลน์ 100%',
+        'รองรับสแกนทั้ง QR Code และ Barcode 1D (Code128, Code39, EAN-13/8) สำหรับครุภัณฑ์ PPR',
+        'เพิ่มปุ่มเปิด/ปิดไฟฉาย (Torch) บนมือถือที่รองรับ'
+      ],
+      en: [
+        'Upgraded from jsQR to barcode-detector (ZXing-C++ WebAssembly) for higher accuracy on blurry/tilted/low-light labels',
+        'Self-hosted zxing_reader.wasm locally (/wasm/zxing_reader.wasm) for 100% offline PWA usage',
+        'Added 1D barcode support (Code128, Code39, EAN-13/8) in PPR Equipment Scanner',
+        'Added Flashlight / Torch toggle button on supported mobile cameras'
+      ],
+      ru: [
+        'Переход с jsQR на barcode-detector (ZXing-C++ WASM) для лучшего распознавания в темноте и под углом',
+        'Локальный хостинг zxing_reader.wasm (/wasm/zxing_reader.wasm) для полной офлайн-работы',
+        'Поддержка 1D-штрихкодов (Code128, Code39, EAN-13/8) для оборудования ППР',
+        'Добавлена кнопка включения/выключения фонарика на поддерживаемых камерах'
+      ]
+    }
+  },
+  {
+    version: 'v0.5.3',
+    date: '2026-12-21',
+    tag: 'Release',
     title: {
       th: 'ตัวสแกน QR แบบ Universal (jsQR) + ถ่ายรูปสแกนได้ทุกเบราว์เซอร์',
       en: 'Universal Cross-Browser QR Scanner (jsQR) & Photo-QR Fallback',

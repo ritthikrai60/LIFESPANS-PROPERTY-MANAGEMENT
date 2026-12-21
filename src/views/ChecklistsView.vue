@@ -1,13 +1,13 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import QRCode from 'qrcode'
-import { QrCode, Camera, AlertTriangle, CheckCircle2, ArrowLeft, X, Printer, Plus, Pencil, Trash2, RefreshCw, Copy } from 'lucide-vue-next'
+import { QrCode, Camera, AlertTriangle, CheckCircle2, ArrowLeft, X, Printer, Plus, Pencil, Trash2, RefreshCw, Copy, Flashlight } from 'lucide-vue-next'
 import { apiRequest } from '../api/client.js'
 import { authState } from '../stores/auth.js'
 import { pickI18n, t, currentLang } from '../i18n/index.js'
 import { processPhotoWithWatermark } from '../utils/watermark.js'
 import { enqueueAction, isOnline } from '../utils/offlineQueue.js'
-import { decodeQrFromVideo, decodeQrFromFile, getCameraErrorMessage } from '../utils/qrDecode.js'
+import { createScanner, decodeFromVideo, decodeFromFile, hasTorchSupport, setTorch, getCameraErrorMessage } from '../utils/qrDecode.js'
 
 const props = defineProps({ qrTrigger: { type: Number, default: 0 } })
 
@@ -19,13 +19,29 @@ const canManage = computed(() => {
 const showCameraModal = ref(false)
 const cameraError = ref('')
 const videoRef = ref(null)
+const torchSupported = ref(false)
+const torchOn = ref(false)
 let cameraStream = null
 let scanRaf = null
 let scanTimer = null
-let offscreenCanvas = null
+let qrScanner = null
+
+function getRoomScanner() {
+  if (!qrScanner) qrScanner = createScanner(['qr_code'])
+  return qrScanner
+}
+
+async function toggleTorch() {
+  if (!cameraStream) return
+  const next = !torchOn.value
+  const ok = await setTorch(cameraStream, next)
+  if (ok) torchOn.value = next
+}
 
 async function openCameraScanner() {
   cameraError.value = ''
+  torchSupported.value = false
+  torchOn.value = false
   showCameraModal.value = true
   if (!navigator.mediaDevices?.getUserMedia) {
     cameraError.value = getCameraErrorMessage(new Error('NoMediaDevices'), t.value)
@@ -35,6 +51,7 @@ async function openCameraScanner() {
     cameraStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'environment' }
     })
+    torchSupported.value = hasTorchSupport(cameraStream)
     setTimeout(() => {
       if (videoRef.value) {
         videoRef.value.srcObject = cameraStream
@@ -48,30 +65,18 @@ async function openCameraScanner() {
 }
 
 function startBarcodeLoop() {
-  const hasNative = 'BarcodeDetector' in window
-  const detector = hasNative ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null
-  if (!offscreenCanvas) offscreenCanvas = document.createElement('canvas')
-
+  const detector = getRoomScanner()
   const tick = async () => {
     if (!showCameraModal.value || !videoRef.value) return
-    try {
-      let decoded = null
-      if (detector) {
-        const codes = await detector.detect(videoRef.value)
-        if (codes && codes.length > 0) decoded = String(codes[0].rawValue || '').trim()
-      }
-      if (!decoded) {
-        decoded = decodeQrFromVideo(videoRef.value, offscreenCanvas)
-      }
-      if (decoded) {
-        closeCameraScanner()
-        openRoom(decoded)
-        return
-      }
-    } catch {}
+    const decoded = await decodeFromVideo(detector, videoRef.value)
+    if (decoded) {
+      closeCameraScanner()
+      openRoom(decoded)
+      return
+    }
     scanTimer = setTimeout(() => {
       if (showCameraModal.value) scanRaf = requestAnimationFrame(tick)
-    }, 180)
+    }, 150)
   }
   scanRaf = requestAnimationFrame(tick)
 }
@@ -81,7 +86,7 @@ async function handleQrPhotoFile(evt) {
   evt.target.value = ''
   if (!file) return
   cameraError.value = ''
-  const decoded = await decodeQrFromFile(file)
+  const decoded = await decodeFromFile(getRoomScanner(), file)
   if (decoded) {
     closeCameraScanner()
     openRoom(decoded)
@@ -92,6 +97,8 @@ async function handleQrPhotoFile(evt) {
 
 function closeCameraScanner() {
   showCameraModal.value = false
+  torchOn.value = false
+  torchSupported.value = false
   if (scanTimer) { clearTimeout(scanTimer); scanTimer = null }
   if (scanRaf) { cancelAnimationFrame(scanRaf); scanRaf = null }
   if (cameraStream) {
@@ -1318,6 +1325,16 @@ async function deleteItem(it) {
         </div>
         <p v-if="cameraError" style="font-size: 13px; color: #b45309; margin-bottom: 12px">{{ cameraError }}</p>
         <div style="display: flex; flex-direction: column; gap: 8px">
+          <button
+            v-if="torchSupported"
+            type="button"
+            class="btn-secondary"
+            style="width: 100%; justify-content: center"
+            :style="torchOn ? 'background: #fef3c7; border-color: #f59e0b; color: #92400e' : ''"
+            @click="toggleTorch"
+          >
+            <Flashlight :size="16" /> {{ torchOn ? t.torchOff : t.torchOn }}
+          </button>
           <label class="btn-primary" style="cursor: pointer; justify-content: center; background: var(--energy-rose)">
             <Camera :size="16" /> {{ t.qrScanPhotoBtn }}
             <input type="file" accept="image/*" capture="environment" style="display: none" @change="handleQrPhotoFile" />

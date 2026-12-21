@@ -1,6 +1,6 @@
 {
   "name": "veda-ops-platform",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "private": true,
   "type": "module",
   "description": "Standalone Facility Management, CMMS, QR Checklists, Requests, Procurement & Staff Operations Platform for Veda Siam",
@@ -13,7 +13,7 @@
     "db:import-aspans": "node db/migrate-from-aspans.mjs"
   },
   "dependencies": {
-    "jsqr": "^1.4.0",
+    "barcode-detector": "^3.2.6",
     "lucide-vue-next": "^0.468.0",
     "pg": "^8.13.1",
     "qrcode": "^1.5.4",

@@ -1,56 +1,105 @@
-import jsQR from 'jsqr'
+import { BarcodeDetector, prepareZXingModule } from 'barcode-detector/ponyfill'
 
-export function decodeQrFromVideo(videoEl, canvas) {
-  if (!videoEl || !canvas || videoEl.readyState < 2) return null
-  const vw = videoEl.videoWidth
-  const vh = videoEl.videoHeight
-  if (!vw || !vh) return null
-
-  const scale = Math.min(1, 640 / vw)
-  const w = Math.max(1, Math.round(vw * scale))
-  const h = Math.max(1, Math.round(vh * scale))
-  canvas.width = w
-  canvas.height = h
-
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) return null
-  ctx.drawImage(videoEl, 0, 0, w, h)
-  const imgData = ctx.getImageData(0, 0, w, h)
-  const result = jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' })
-  return result?.data ? String(result.data).trim() : null
-}
-
-export function decodeQrFromFile(file) {
-  return new Promise((resolve) => {
-    if (!file) return resolve(null)
-    const reader = new FileReader()
-    reader.onload = () => {
-      const img = new Image()
-      img.onload = () => {
-        try {
-          const maxDim = 1200
-          const scale = Math.min(1, maxDim / Math.max(img.width, img.height, 1))
-          const w = Math.max(1, Math.round(img.width * scale))
-          const h = Math.max(1, Math.round(img.height * scale))
-          const canvas = document.createElement('canvas')
-          canvas.width = w
-          canvas.height = h
-          const ctx = canvas.getContext('2d', { willReadFrequently: true })
-          if (!ctx) return resolve(null)
-          ctx.drawImage(img, 0, 0, w, h)
-          const imgData = ctx.getImageData(0, 0, w, h)
-          const result = jsQR(imgData.data, w, h, { inversionAttempts: 'attemptBoth' })
-          resolve(result?.data ? String(result.data).trim() : null)
-        } catch {
-          resolve(null)
+let prepared = false
+function ensurePrepared() {
+  if (prepared) return
+  prepared = true
+  try {
+    prepareZXingModule({
+      overrides: {
+        locateFile: (filePath, prefix) => {
+          if (filePath.endsWith('.wasm')) return '/wasm/zxing_reader.wasm'
+          return `${prefix}${filePath}`
         }
       }
-      img.onerror = () => resolve(null)
-      img.src = String(reader.result || '')
+    })
+  } catch {
+    // non-fatal; library will fall back if already initialized
+  }
+}
+
+export function createScanner(formats = ['qr_code']) {
+  ensurePrepared()
+  return new BarcodeDetector({ formats })
+}
+
+export async function decodeFromVideo(detector, videoEl) {
+  if (!detector || !videoEl || videoEl.readyState < 2) return null
+  if (!videoEl.videoWidth || !videoEl.videoHeight) return null
+  try {
+    const codes = await detector.detect(videoEl)
+    if (codes && codes.length > 0 && codes[0].rawValue) {
+      return String(codes[0].rawValue).trim()
     }
-    reader.onerror = () => resolve(null)
-    reader.readAsDataURL(file)
+  } catch {
+    // ignore transient frame decode errors
+  }
+  return null
+}
+
+function loadImageElement(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      resolve(img)
+    }
+    img.onerror = (err) => {
+      URL.revokeObjectURL(url)
+      reject(err)
+    }
+    img.src = url
   })
+}
+
+export async function decodeFromFile(detector, file) {
+  if (!detector || !file) return null
+  let bitmap = null
+  try {
+    const source = typeof createImageBitmap === 'function'
+      ? (bitmap = await createImageBitmap(file))
+      : await loadImageElement(file)
+    const codes = await detector.detect(source)
+    if (codes && codes.length > 0 && codes[0].rawValue) {
+      return String(codes[0].rawValue).trim()
+    }
+  } catch {
+    // fallback if createImageBitmap fails on a specific format
+    try {
+      const img = await loadImageElement(file)
+      const codes = await detector.detect(img)
+      if (codes && codes.length > 0 && codes[0].rawValue) {
+        return String(codes[0].rawValue).trim()
+      }
+    } catch {
+      return null
+    }
+  } finally {
+    if (bitmap && typeof bitmap.close === 'function') bitmap.close()
+  }
+  return null
+}
+
+export function hasTorchSupport(stream) {
+  try {
+    const track = stream?.getVideoTracks?.()[0]
+    if (!track || typeof track.getCapabilities !== 'function') return false
+    return track.getCapabilities()?.torch === true
+  } catch {
+    return false
+  }
+}
+
+export async function setTorch(stream, enabled) {
+  try {
+    const track = stream?.getVideoTracks?.()[0]
+    if (!track || typeof track.applyConstraints !== 'function') return false
+    await track.applyConstraints({ advanced: [{ torch: Boolean(enabled) }] })
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function getCameraErrorMessage(err, tObj) {

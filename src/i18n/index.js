@@ -127,6 +127,8 @@ const MESSAGES = {
     cameraHttpsRequired: 'กล้องสดต้องเปิดผ่าน HTTPS — ใช้ปุ่ม "ถ่ายรูปป้าย QR" ด้านล่างได้ทันที',
     cameraPermissionDenied: 'ไม่ได้รับอนุญาตให้ใช้กล้อง — เปิดสิทธิ์ในเบราว์เซอร์หรือใช้ปุ่ม "ถ่ายรูปป้าย QR"',
     cameraNoDevice: 'ไม่พบกล้องบนอุปกรณ์นี้ — ใช้ปุ่ม "ถ่ายรูปป้าย QR" หรือพิมพ์รหัสได้เลย',
+    torchOn: 'เปิดไฟฉาย',
+    torchOff: 'ปิดไฟฉาย',
     nav: { tickets: 'แจ้งซ่อม', ppr: 'PPR', home: 'หน้าหลัก', more: 'เพิ่มเติม' },
     qrApprove: {
       btn: 'อนุมัติ QR Login (PC)',
@@ -309,6 +311,8 @@ const MESSAGES = {
     cameraHttpsRequired: 'Live camera requires HTTPS — use "Snap QR Photo" below instead',
     cameraPermissionDenied: 'Camera permission denied — allow camera access or use "Snap QR Photo"',
     cameraNoDevice: 'No camera detected — use "Snap QR Photo" or enter code manually',
+    torchOn: 'Flashlight On',
+    torchOff: 'Flashlight Off',
     nav: { tickets: 'Tickets', ppr: 'PPR', home: 'Home', more: 'More' },
     qrApprove: {
       btn: 'Approve QR Login (PC)',
@@ -491,6 +495,8 @@ const MESSAGES = {
     cameraHttpsRequired: 'Для камеры нужен HTTPS — используйте «Снять фото QR» ниже',
     cameraPermissionDenied: 'Нет доступа к камере — разрешите доступ или загрузите фото QR',
     cameraNoDevice: 'Камера не найдена — загрузите фото QR или введите код',
+    torchOn: 'Вкл. фонарик',
+    torchOff: 'Выкл. фонарик',
     nav: { tickets: 'Заявки', ppr: 'ППР', home: 'Главная', more: 'Ещё' },
     qrApprove: {
       btn: 'Подтвердить QR-вход (ПК)',

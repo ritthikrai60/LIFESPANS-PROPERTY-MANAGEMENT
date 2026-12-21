@@ -1,9 +1,9 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { CheckSquare, ClipboardList, QrCode, Camera, X } from 'lucide-vue-next'
+import { CheckSquare, ClipboardList, QrCode, Camera, Flashlight, X } from 'lucide-vue-next'
 import { apiRequest } from '../api/client.js'
 import { t, currentLang, pickI18n, translateStatus, statusBadgeClass } from '../i18n/index.js'
-import { decodeQrFromVideo, decodeQrFromFile, getCameraErrorMessage } from '../utils/qrDecode.js'
+import { createScanner, decodeFromVideo, decodeFromFile, hasTorchSupport, setTorch, getCameraErrorMessage } from '../utils/qrDecode.js'
 
 const tab = ref('plans')
 const zoneFilter = ref('')
@@ -16,17 +16,35 @@ const busy = ref(false)
 const unitLookupCode = ref('')
 const unitModal = ref({ open: false, loading: false, error: '', unit: null, plans: [], journal: [] })
 
-// Equipment QR Scanner (jsQR + Photo fallback)
+// Equipment QR + 1D Barcode Scanner (ZXing-C++ WASM + Torch + Photo fallback)
 const showEquipScanner = ref(false)
 const equipCameraError = ref('')
 const equipVideoRef = ref(null)
+const equipTorchSupported = ref(false)
+const equipTorchOn = ref(false)
 let equipStream = null
 let equipRaf = null
 let equipTimer = null
-let equipCanvas = null
+let equipScanner = null
+
+function getEquipScanner() {
+  if (!equipScanner) {
+    equipScanner = createScanner(['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8'])
+  }
+  return equipScanner
+}
+
+async function toggleEquipTorch() {
+  if (!equipStream) return
+  const next = !equipTorchOn.value
+  const ok = await setTorch(equipStream, next)
+  if (ok) equipTorchOn.value = next
+}
 
 async function openEquipScanner() {
   equipCameraError.value = ''
+  equipTorchSupported.value = false
+  equipTorchOn.value = false
   showEquipScanner.value = true
   if (!navigator.mediaDevices?.getUserMedia) {
     equipCameraError.value = getCameraErrorMessage(new Error('NoMediaDevices'), t.value)
@@ -34,6 +52,7 @@ async function openEquipScanner() {
   }
   try {
     equipStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+    equipTorchSupported.value = hasTorchSupport(equipStream)
     setTimeout(() => {
       if (equipVideoRef.value) {
         equipVideoRef.value.srcObject = equipStream
@@ -47,29 +66,19 @@ async function openEquipScanner() {
 }
 
 function startEquipScanLoop() {
-  const hasNative = 'BarcodeDetector' in window
-  const detector = hasNative ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null
-  if (!equipCanvas) equipCanvas = document.createElement('canvas')
-
+  const detector = getEquipScanner()
   const tick = async () => {
     if (!showEquipScanner.value || !equipVideoRef.value) return
-    try {
-      let decoded = null
-      if (detector) {
-        const codes = await detector.detect(equipVideoRef.value)
-        if (codes && codes.length > 0) decoded = String(codes[0].rawValue || '').trim()
-      }
-      if (!decoded) decoded = decodeQrFromVideo(equipVideoRef.value, equipCanvas)
-      if (decoded) {
-        closeEquipScanner()
-        unitLookupCode.value = decoded
-        openUnitLookup(decoded)
-        return
-      }
-    } catch {}
+    const decoded = await decodeFromVideo(detector, equipVideoRef.value)
+    if (decoded) {
+      closeEquipScanner()
+      unitLookupCode.value = decoded
+      openUnitLookup(decoded)
+      return
+    }
     equipTimer = setTimeout(() => {
       if (showEquipScanner.value) equipRaf = requestAnimationFrame(tick)
-    }, 180)
+    }, 150)
   }
   equipRaf = requestAnimationFrame(tick)
 }
@@ -79,7 +88,7 @@ async function handleEquipQrPhoto(evt) {
   evt.target.value = ''
   if (!file) return
   equipCameraError.value = ''
-  const decoded = await decodeQrFromFile(file)
+  const decoded = await decodeFromFile(getEquipScanner(), file)
   if (decoded) {
     closeEquipScanner()
     unitLookupCode.value = decoded
@@ -91,6 +100,8 @@ async function handleEquipQrPhoto(evt) {
 
 function closeEquipScanner() {
   showEquipScanner.value = false
+  equipTorchOn.value = false
+  equipTorchSupported.value = false
   if (equipTimer) { clearTimeout(equipTimer); equipTimer = null }
   if (equipRaf) { cancelAnimationFrame(equipRaf); equipRaf = null }
   if (equipStream) {
@@ -454,6 +465,16 @@ async function closeWorkOrder(id) {
         </div>
         <p v-if="equipCameraError" style="font-size: 13px; color: #b45309; margin-bottom: 12px">{{ equipCameraError }}</p>
         <div style="display: flex; flex-direction: column; gap: 8px">
+          <button
+            v-if="equipTorchSupported"
+            type="button"
+            class="btn-secondary"
+            style="width: 100%; justify-content: center"
+            :style="equipTorchOn ? 'background: #fef3c7; border-color: #f59e0b; color: #92400e' : ''"
+            @click="toggleEquipTorch"
+          >
+            <Flashlight :size="16" /> {{ equipTorchOn ? t.torchOff : t.torchOn }}
+          </button>
           <label class="btn-primary" style="cursor: pointer; justify-content: center; background: var(--energy-rose)">
             <Camera :size="16" /> {{ t.qrScanPhotoBtn }}
             <input type="file" accept="image/*" capture="environment" style="display: none" @change="handleEquipQrPhoto" />
