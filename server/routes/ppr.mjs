@@ -1,7 +1,54 @@
 import { query, getPool } from '../db.mjs'
 import { requireAuth, requireRole } from '../auth.mjs'
 
+function computePeriodDays(periodName = '') {
+  const s = String(periodName || '').toLowerCase()
+  if (/ежедневно|daily|รายวัน|ทุกวัน/.test(s)) return 1
+  if (/2\s*недел|bi-?weekly|14\s*day|2\s*สัปดาห์/.test(s)) return 14
+  if (/еженедельно|weekly|สัปดาห์/.test(s)) return 7
+  if (/полгода|semi-?annual|6\s*мес|6\s*เดือน/.test(s)) return 180
+  if (/квартал|quarter|ไตรมาส/.test(s)) return 90
+  if (/ежемесячно|monthly|รายเดือน|ทุกเดือน/.test(s)) return 30
+  if (/год|annual|year|รายปี|ทุกปี/.test(s)) return 365
+  return 7
+}
+
 export async function handlePprRoutes(req, res, pathname, { readJsonBody, sendJson }) {
+  // GET /api/ppr/unit/:code (Equipment QR lookup)
+  const unitMatch = pathname.match(/^\/api\/ppr\/unit\/([^/]+)$/)
+  if (req.method === 'GET' && unitMatch) {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    if (!requireRole(user, ['ppr'])) return sendJson(res, 403, { error: 'Forbidden' })
+
+    const code = decodeURIComponent(unitMatch[1]).trim()
+    const uRes = await query(
+      `SELECT * FROM equipment_units WHERE external_code = $1 OR inventory_number = $1 LIMIT 1`,
+      [code]
+    )
+    if (uRes.rowCount === 0) return sendJson(res, 404, { error: 'Equipment unit not found' })
+    const unit = uRes.rows[0]
+    const [plansRes, jrnRes] = await Promise.all([
+      query(
+        `SELECT p.*, pr.period_name, pr.is_critical,
+                (p.next_plan_date IS NOT NULL AND p.next_plan_date < CURRENT_DATE AND p.status != 'done') AS is_overdue
+         FROM maintenance_plans p
+         LEFT JOIN maintenance_procedures pr ON pr.external_code = p.procedure_code
+         WHERE p.unit_code = $1
+         ORDER BY is_overdue DESC, p.next_plan_date ASC NULLS LAST`,
+        [unit.external_code]
+      ),
+      query(
+        `SELECT j.*, pr.name AS procedure_name
+         FROM maintenance_journal j
+         LEFT JOIN maintenance_procedures pr ON pr.external_code = j.procedure_code
+         WHERE j.unit_code = $1
+         ORDER BY j.performed_at DESC NULLS LAST LIMIT 20`,
+        [unit.external_code]
+      )
+    ])
+    return sendJson(res, 200, { ok: true, unit, plans: plansRes.rows, journal: jrnRes.rows })
+  }
   // GET /api/ppr/overview
   if (req.method === 'GET' && pathname === '/api/ppr/overview') {
     const user = await requireAuth(req, res)
@@ -67,20 +114,24 @@ export async function handlePprRoutes(req, res, pathname, { readJsonBody, sendJs
     try {
       await client.query('BEGIN')
       const plansRes = await client.query(
-        'SELECT * FROM maintenance_plans WHERE id = ANY($1::int[])',
+        `SELECT p.*, pr.period_name
+         FROM maintenance_plans p
+         LEFT JOIN maintenance_procedures pr ON pr.external_code = p.procedure_code
+         WHERE p.id = ANY($1::int[])`,
         [planIds]
       )
       for (const p of plansRes.rows) {
+        const days = computePeriodDays(p.period_name || p.procedure_name || '')
         await client.query(
           `UPDATE maintenance_plans
-           SET status = 'done', last_done_at = NOW(), next_plan_date = CURRENT_DATE + INTERVAL '7 days'
+           SET status = 'done', last_done_at = NOW(), next_plan_date = CURRENT_DATE + ($2::int * INTERVAL '1 day')
            WHERE id = $1`,
-          [p.id]
+          [p.id, days]
         )
         await client.query(
           `INSERT INTO maintenance_journal (external_id, unit_code, procedure_code, performer_code, performed_at, next_plan_date, notes)
-           VALUES ($1, $2, $3, $4, NOW(), CURRENT_DATE + INTERVAL '7 days', $5)`,
-          [`jrn-${p.id}-${Date.now()}`, p.unit_code, p.procedure_code, user.staff_code || user.username, notes]
+           VALUES ($1, $2, $3, $4, NOW(), CURRENT_DATE + ($5::int * INTERVAL '1 day'), $6)`,
+          [`jrn-${p.id}-${Date.now()}`, p.unit_code, p.procedure_code, user.staff_code || user.username, days, notes]
         )
         updatedCount++
       }

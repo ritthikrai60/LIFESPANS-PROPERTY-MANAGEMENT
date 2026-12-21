@@ -104,6 +104,27 @@ export async function handleUserRoutes(req, res, pathname, { readJsonBody, sendJ
     return sendJson(res, 201, { ok: true, item: ins.rows[0] })
   }
 
+  // POST /api/users/accounts/:id/reset-password
+  const resetMatch = pathname.match(/^\/api\/users\/accounts\/(\d+)\/reset-password$/)
+  if (req.method === 'POST' && resetMatch) {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    if (!requireRole(user, ['admin', 'users'])) return sendJson(res, 403, { error: 'Forbidden' })
+
+    const targetId = Number(resetMatch[1])
+    const body = await readJsonBody(req)
+    const password = String(body.password || '')
+    if (password.length < 6) {
+      return sendJson(res, 400, { error: 'Password must be at least 6 characters' })
+    }
+    const upd = await query(
+      'UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2 RETURNING id, username',
+      [hashPassword(password), targetId]
+    )
+    if (upd.rowCount === 0) return sendJson(res, 404, { error: 'User not found' })
+    return sendJson(res, 200, { ok: true, id: targetId })
+  }
+
   // PATCH /api/users/accounts/:id/roles
   const accMatch = pathname.match(/^\/api\/users\/accounts\/(\d+)\/roles$/)
   if (req.method === 'PATCH' && accMatch) {
@@ -113,19 +134,22 @@ export async function handleUserRoutes(req, res, pathname, { readJsonBody, sendJ
 
     const targetId = Number(accMatch[1])
     const body = await readJsonBody(req)
-    const roles = Array.isArray(body.roles) ? body.roles : []
+    const hasRolesArray = Array.isArray(body.roles)
+    const roles = hasRolesArray ? body.roles : []
     const isActive = body.is_active !== undefined ? Boolean(body.is_active) : true
 
     const client = await getPool().connect()
     try {
       await client.query('BEGIN')
       await client.query('UPDATE users SET is_active = $1 WHERE id = $2', [isActive, targetId])
-      await client.query('DELETE FROM user_roles WHERE user_id = $1', [targetId])
-      for (const rc of roles) {
-        await client.query(
-          'INSERT INTO user_roles (user_id, role_code) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-          [targetId, String(rc)]
-        )
+      if (hasRolesArray) {
+        await client.query('DELETE FROM user_roles WHERE user_id = $1', [targetId])
+        for (const rc of roles) {
+          await client.query(
+            'INSERT INTO user_roles (user_id, role_code) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+            [targetId, String(rc)]
+          )
+        }
       }
       await client.query('COMMIT')
     } catch (err) {
@@ -135,7 +159,7 @@ export async function handleUserRoutes(req, res, pathname, { readJsonBody, sendJ
       client.release()
     }
 
-    return sendJson(res, 200, { ok: true, id: targetId, roles, is_active: isActive })
+    return sendJson(res, 200, { ok: true, id: targetId, roles: hasRolesArray ? roles : undefined, is_active: isActive })
   }
 
   return false

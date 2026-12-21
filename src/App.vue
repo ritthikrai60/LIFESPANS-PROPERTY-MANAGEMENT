@@ -33,6 +33,30 @@ const activeView = ref('home')
 const procurementPrefill = ref('')
 const showMoreSheet = ref(false)
 const qrScanTrigger = ref(0)
+const autoCreateTicket = ref(0)
+const showQrApproveModal = ref(false)
+const qrApproveToken = ref('')
+const qrApproveMsg = ref('')
+
+async function submitQrApprove() {
+  qrApproveMsg.value = ''
+  if (!qrApproveToken.value.trim()) return
+  try {
+    await apiRequest('/api/auth/qr/approve', {
+      method: 'POST',
+      body: { token: qrApproveToken.value.trim() }
+    })
+    qrApproveMsg.value = t.value.qrApprove.success
+    qrApproveToken.value = ''
+  } catch (err) {
+    qrApproveMsg.value = err.message
+  }
+}
+
+function handleQuickRepair() {
+  activeView.value = 'requests'
+  autoCreateTicket.value++
+}
 
 // PWA Install Prompt
 const deferredInstallPrompt = ref(null)
@@ -264,9 +288,9 @@ function openProcurementWithContext(text) {
         <HomeView
           v-if="activeView === 'home'"
           @open-module="activeView = $event"
-          @quick-repair="activeView = 'requests'"
+          @quick-repair="handleQuickRepair"
         />
-        <TicketsView v-else-if="activeView === 'requests'" @open-procurement="openProcurementWithContext" />
+        <TicketsView v-else-if="activeView === 'requests'" :create-trigger="autoCreateTicket" @open-procurement="openProcurementWithContext" />
         <UsersView v-else-if="activeView === 'users'" />
         <PprView v-else-if="activeView === 'ppr'" />
         <ChecklistsView v-else-if="activeView === 'inspections'" :qr-trigger="qrScanTrigger" />
@@ -277,11 +301,11 @@ function openProcurementWithContext(text) {
     <nav class="mobile-tabbar">
       <button type="button" class="mobile-tab-btn" :class="{ active: activeView === 'home' }" @click="activeView = 'home'">
         <Home :size="20" />
-        <span>{{ t.home }}</span>
+        <span>{{ t.nav.home }}</span>
       </button>
       <button v-if="hasRole('requests')" type="button" class="mobile-tab-btn" :class="{ active: activeView === 'requests' }" @click="activeView = 'requests'">
         <ClipboardList :size="20" />
-        <span>แจ้งซ่อม</span>
+        <span>{{ t.nav.tickets }}</span>
       </button>
       <div class="fab-qr-slot">
         <button type="button" class="fab-qr-btn" :aria-label="t.scanQrNow" @click="openQrFab">
@@ -290,11 +314,11 @@ function openProcurementWithContext(text) {
       </div>
       <button v-if="hasRole('ppr')" type="button" class="mobile-tab-btn" :class="{ active: activeView === 'ppr' }" @click="activeView = 'ppr'">
         <Wrench :size="20" />
-        <span>PPR</span>
+        <span>{{ t.nav.ppr }}</span>
       </button>
       <button type="button" class="mobile-tab-btn" :class="{ active: showMoreSheet || ['procurement', 'users'].includes(activeView) }" @click="showMoreSheet = true">
         <Menu :size="20" />
-        <span>{{ t.moreMenu }}</span>
+        <span>{{ t.nav.more }}</span>
       </button>
     </nav>
 
@@ -302,7 +326,7 @@ function openProcurementWithContext(text) {
     <div v-if="showMoreSheet" class="modal-backdrop" @click.self="showMoreSheet = false">
       <div class="modal-card">
         <div class="modal-head">
-          <h3>{{ t.moreMenu }}</h3>
+          <h3>{{ t.nav.more }}</h3>
           <button type="button" class="btn-secondary" @click="showMoreSheet = false"><X :size="16" /></button>
         </div>
         <div style="display: flex; flex-direction: column; gap: 10px">
@@ -315,6 +339,9 @@ function openProcurementWithContext(text) {
           <button v-if="hasRole('inspections')" type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px" @click="activeView = 'inspections'; showMoreSheet = false">
             <QrCode :size="18" /> {{ t.modules.inspections.title }}
           </button>
+          <button type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px" @click="showMoreSheet = false; qrApproveMsg = ''; showQrApproveModal = true">
+            <QrCode :size="18" /> {{ t.qrApprove.btn }}
+          </button>
           <button v-if="hasRole('admin')" type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px" @click="showMoreSheet = false; openAlertSettings()">
             <Settings :size="18" /> {{ t.alertSettings }}
           </button>
@@ -322,6 +349,23 @@ function openProcurementWithContext(text) {
             <LogOut :size="18" /> {{ t.logout }}
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Approve Desktop QR Login Modal -->
+    <div v-if="showQrApproveModal" class="modal-backdrop" @click.self="showQrApproveModal = false">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>{{ t.qrApprove.title }}</h3>
+          <button type="button" class="btn-secondary" @click="showQrApproveModal = false"><X :size="16" /></button>
+        </div>
+        <form @submit.prevent="submitQrApprove">
+          <div class="field-group">
+            <input v-model="qrApproveToken" type="text" class="field-input" :placeholder="t.qrApprove.placeholder" required />
+          </div>
+          <p v-if="qrApproveMsg" style="font-size: 13px; color: #0f766e; font-weight: 600; margin-bottom: 10px">{{ qrApproveMsg }}</p>
+          <button type="submit" class="btn-primary">{{ t.qrApprove.submit }}</button>
+        </form>
       </div>
     </div>
 

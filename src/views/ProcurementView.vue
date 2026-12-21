@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { Plus, X } from 'lucide-vue-next'
 import { apiRequest } from '../api/client.js'
-import { pickI18n, translateStatus, statusBadgeClass } from '../i18n/index.js'
+import { t, currentLang, pickI18n, translateStatus, statusBadgeClass } from '../i18n/index.js'
 
 const props = defineProps({ prefillJustification: { type: String, default: '' } })
 
@@ -15,7 +15,17 @@ const form = ref({
   department_name: '',
   cost_item_code: '',
   cost_item_name: '',
+  supplier_code: '',
+  supplier_name: '',
   justification: ''
+})
+
+const showAddMat = ref(false)
+const matForm = ref({
+  name: '',
+  unit: 'ชิ้น',
+  stock_qty: 0,
+  min_qty: 5
 })
 
 async function loadData() {
@@ -33,9 +43,31 @@ onMounted(async () => {
 
 async function submitRequest() {
   if (!form.value.justification.trim()) return
-  await apiRequest('/api/procurement/requests', { method: 'POST', body: form.value })
+  const dept = data.value.departments.find((d) => d.external_code === form.value.department_code)
+  const cost = data.value.costItems.find((c) => c.external_code === form.value.cost_item_code)
+  const sup = data.value.suppliers.find((s) => s.external_code === form.value.supplier_code)
+  await apiRequest('/api/procurement/requests', {
+    method: 'POST',
+    body: {
+      ...form.value,
+      department_name: dept ? pickI18n(dept.name_i18n, dept.name) : '',
+      cost_item_name: cost ? pickI18n(cost.name_i18n, cost.name) : '',
+      supplier_name: sup ? pickI18n(sup.name_i18n, sup.name) : ''
+    }
+  })
   showCreate.value = false
   form.value.justification = ''
+  await loadData()
+}
+
+async function submitMaterial() {
+  if (!matForm.value.name.trim()) return
+  await apiRequest('/api/procurement/materials', {
+    method: 'POST',
+    body: matForm.value
+  })
+  showAddMat.value = false
+  matForm.value = { name: '', unit: 'ชิ้น', stock_qty: 0, min_qty: 5 }
   await loadData()
 }
 
@@ -58,30 +90,35 @@ async function adjustStock(mat, delta) {
   <div>
     <div class="section-header">
       <div class="tabs-bar" style="margin-bottom: 0">
-        <button type="button" class="tab-btn" :class="{ active: tab === 'requests' }" @click="tab = 'requests'">ใบขอซื้อ ({{ data.requests.length }})</button>
-        <button type="button" class="tab-btn" :class="{ active: tab === 'materials' }" @click="tab = 'materials'">คลังวัสดุ &amp; สต็อก ({{ data.materials.length }})</button>
-        <button type="button" class="tab-btn" :class="{ active: tab === 'refs' }" @click="tab = 'refs'">หมวดค่าใช้จ่าย &amp; คู่ค้า</button>
+        <button type="button" class="tab-btn" :class="{ active: tab === 'requests' }" @click="tab = 'requests'">{{ t.procurement.tabRequests }} ({{ data.requests.length }})</button>
+        <button type="button" class="tab-btn" :class="{ active: tab === 'materials' }" @click="tab = 'materials'">{{ t.procurement.tabMaterials }} ({{ data.materials.length }})</button>
+        <button type="button" class="tab-btn" :class="{ active: tab === 'refs' }" @click="tab = 'refs'">{{ t.procurement.tabRefs }}</button>
       </div>
-      <button type="button" class="btn-primary" style="width: auto" @click="showCreate = true">
-        <Plus :size="16" /> สร้างใบขอซื้อ
-      </button>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button v-if="tab === 'materials'" type="button" class="btn-secondary" @click="showAddMat = true">
+          <Plus :size="15" /> {{ t.procurement.addMatBtn }}
+        </button>
+        <button type="button" class="btn-primary" style="width: auto" @click="showCreate = true">
+          <Plus :size="16" /> {{ t.procurement.newBtn }}
+        </button>
+      </div>
     </div>
 
     <div v-if="tab === 'requests'">
       <div class="table-wrap desktop-table-wrap">
         <table class="data-table">
-          <thead><tr><th>ID</th><th>สถานะ</th><th>เหตุผล / รายการขอซื้อ</th><th>ผู้ขอ</th><th>วันที่</th><th>ดำเนินการ</th></tr></thead>
+          <thead><tr><th>ID</th><th>Status</th><th>Justification</th><th>Author</th><th>Date</th><th>Action</th></tr></thead>
           <tbody>
             <tr v-for="r in data.requests" :key="r.id">
               <td><strong>#{{ r.id }}</strong></td>
               <td><span class="status-badge" :class="statusBadgeClass(r.status, r.status_label)">{{ translateStatus(r.status, r.status_label) }}</span></td>
               <td>{{ r.justification || r.request_type || '—' }}</td>
               <td>{{ r.author_name || '—' }}</td>
-              <td>{{ r.requested_at ? new Date(r.requested_at).toLocaleDateString('th-TH') : '—' }}</td>
+              <td>{{ r.requested_at ? new Date(r.requested_at).toLocaleDateString(currentLang === 'th' ? 'th-TH' : currentLang === 'ru' ? 'ru-RU' : 'en-US') : '—' }}</td>
               <td style="display: flex; gap: 6px">
-                <button v-if="r.status === 'new'" type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'approved')">อนุมัติงบ</button>
-                <button v-if="r.status === 'approved'" type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'purchasing')">สั่งซื้อ</button>
-                <button v-if="r.status !== 'received'" type="button" class="btn-primary" style="width: auto; padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'received')">รับสินค้า</button>
+                <button v-if="r.status === 'new'" type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'approved')">{{ t.procurement.approveBtn }}</button>
+                <button v-if="r.status === 'approved'" type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'purchasing')">{{ t.procurement.buyBtn }}</button>
+                <button v-if="r.status !== 'received'" type="button" class="btn-primary" style="width: auto; padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'received')">{{ t.procurement.receiveBtn }}</button>
               </td>
             </tr>
           </tbody>
@@ -96,10 +133,10 @@ async function adjustStock(mat, delta) {
           <div class="m-card-title">{{ r.justification || r.request_type || '—' }}</div>
           <div class="m-card-meta">
             <span>👤 {{ r.author_name || '—' }}</span>
-            <span>📅 {{ r.requested_at ? new Date(r.requested_at).toLocaleDateString('th-TH') : '—' }}</span>
+            <span>📅 {{ r.requested_at ? new Date(r.requested_at).toLocaleDateString(currentLang === 'th' ? 'th-TH' : currentLang === 'ru' ? 'ru-RU' : 'en-US') : '—' }}</span>
           </div>
           <div v-if="r.status !== 'received'" class="m-card-actions">
-            <button type="button" class="btn-primary" @click="setStatus(r.id, 'received')">รับสินค้า</button>
+            <button type="button" class="btn-primary" @click="setStatus(r.id, 'received')">{{ t.procurement.receiveBtn }}</button>
           </div>
         </div>
       </div>
@@ -107,12 +144,17 @@ async function adjustStock(mat, delta) {
 
     <div v-else-if="tab === 'materials'" class="table-wrap">
       <table class="data-table">
-        <thead><tr><th>รหัส</th><th>ชื่อวัสดุ / อะไหล่</th><th>หน่วย</th><th>คงเหลือ</th><th>ปรับสต็อก</th></tr></thead>
+        <thead><tr><th>Code</th><th>Material</th><th>Unit</th><th>Stock</th><th>Adjust</th></tr></thead>
         <tbody>
           <tr v-for="m in data.materials" :key="m.id">
             <td><code>{{ m.external_code }}</code></td>
-            <td><strong>{{ pickI18n(m.name_i18n, m.name) }}</strong></td>
-            <td>{{ m.unit || 'ชิ้น' }}</td>
+            <td>
+              <strong>{{ pickI18n(m.name_i18n, m.name) }}</strong>
+              <span v-if="Number(m.stock_qty) <= Number(m.min_qty)" class="status-badge badge-red" style="margin-left: 8px">
+                {{ t.procurement.lowStock }}
+              </span>
+            </td>
+            <td>{{ m.unit || 'pcs' }}</td>
             <td><strong>{{ m.stock_qty }}</strong></td>
             <td style="display: flex; gap: 6px">
               <button type="button" class="btn-secondary" style="padding: 4px 10px" @click="adjustStock(m, -1)">-1</button>
@@ -124,24 +166,87 @@ async function adjustStock(mat, delta) {
     </div>
 
     <div v-else class="surface-card">
-      <h3 style="margin-top: 0">หมวดค่าใช้จ่าย ({{ data.costItems.length }})</h3>
+      <h3 style="margin-top: 0">{{ t.procurement.costLabel }} ({{ data.costItems.length }})</h3>
       <ul>
         <li v-for="c in data.costItems" :key="c.id">{{ pickI18n(c.name_i18n, c.name) }}</li>
       </ul>
+      <h3>{{ t.procurement.supplierLabel }} ({{ data.suppliers.length }})</h3>
+      <ul>
+        <li v-for="s in data.suppliers" :key="s.id">{{ pickI18n(s.name_i18n, s.name) }}</li>
+      </ul>
     </div>
 
+    <!-- Create Purchase Request Modal -->
     <div v-if="showCreate" class="modal-backdrop" @click.self="showCreate = false">
       <div class="modal-card">
         <div class="modal-head">
-          <h3>สร้างใบขอซื้อใหม่</h3>
+          <h3>{{ t.procurement.createTitle }}</h3>
           <button type="button" class="btn-secondary" @click="showCreate = false"><X :size="16" /></button>
         </div>
         <form @submit.prevent="submitRequest">
           <div class="field-group">
-            <label class="field-label">รายการที่ขอซื้อ / เหตุผล *</label>
-            <textarea v-model="form.justification" rows="3" class="field-input" required placeholder="ระบุชื่อวัสดุ อะไหล่ จำนวน และเหตุผล..."></textarea>
+            <label class="field-label">{{ t.procurement.deptLabel }}</label>
+            <select v-model="form.department_code" class="field-input">
+              <option value="">—</option>
+              <option v-for="d in data.departments" :key="d.external_code" :value="d.external_code">
+                {{ pickI18n(d.name_i18n, d.name) }}
+              </option>
+            </select>
           </div>
-          <button type="submit" class="btn-primary">ส่งใบขอซื้อ</button>
+          <div class="field-group">
+            <label class="field-label">{{ t.procurement.costLabel }}</label>
+            <select v-model="form.cost_item_code" class="field-input">
+              <option value="">—</option>
+              <option v-for="c in data.costItems" :key="c.external_code" :value="c.external_code">
+                {{ pickI18n(c.name_i18n, c.name) }}
+              </option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label">{{ t.procurement.supplierLabel }}</label>
+            <select v-model="form.supplier_code" class="field-input">
+              <option value="">—</option>
+              <option v-for="s in data.suppliers" :key="s.external_code" :value="s.external_code">
+                {{ pickI18n(s.name_i18n, s.name) }}
+              </option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label">{{ t.procurement.justLabel }}</label>
+            <textarea v-model="form.justification" rows="3" class="field-input" required></textarea>
+          </div>
+          <button type="submit" class="btn-primary">{{ t.procurement.submitBtn }}</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Add Material Modal -->
+    <div v-if="showAddMat" class="modal-backdrop" @click.self="showAddMat = false">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>{{ t.procurement.addMatBtn }}</h3>
+          <button type="button" class="btn-secondary" @click="showAddMat = false"><X :size="16" /></button>
+        </div>
+        <form @submit.prevent="submitMaterial">
+          <div class="field-group">
+            <label class="field-label">{{ t.procurement.matName }}</label>
+            <input v-model="matForm.name" type="text" class="field-input" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label">{{ t.procurement.matUnit }}</label>
+            <input v-model="matForm.unit" type="text" class="field-input" />
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <div class="field-group">
+              <label class="field-label">{{ t.procurement.matQty }}</label>
+              <input v-model.number="matForm.stock_qty" type="number" min="0" class="field-input" />
+            </div>
+            <div class="field-group">
+              <label class="field-label">{{ t.procurement.matMin }}</label>
+              <input v-model.number="matForm.min_qty" type="number" min="0" class="field-input" />
+            </div>
+          </div>
+          <button type="submit" class="btn-primary">{{ t.save }}</button>
         </form>
       </div>
     </div>

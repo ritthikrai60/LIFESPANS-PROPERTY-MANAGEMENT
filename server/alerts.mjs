@@ -107,6 +107,42 @@ export async function dispatchExternalAlert({ channel = 'SYSTEM', recipient = ''
   return status
 }
 
+export async function runSlaCheck(broadcastFn = null) {
+  try {
+    const cfg = await getAlertSettings()
+    const lastRes = await query("SELECT value_json FROM alert_settings WHERE key = 'lastSlaAlertAt'")
+    const lastAt = lastRes.rows[0]?.value_json?.at ? new Date(lastRes.rows[0].value_json.at).getTime() : 0
+    if (Date.now() - lastAt < 2 * 3600_000) return { skipped: true }
+
+    const warnHours = Math.max(1, Number(cfg.slaWarningHours || 2))
+    const slaRes = await query(
+      `SELECT
+         COUNT(*) FILTER (WHERE status NOT IN ('closed', 'done', 'completed', 'cancelled') AND due_at IS NOT NULL AND due_at < NOW())::int AS overdue_count,
+         COUNT(*) FILTER (WHERE status IN ('new', 'open') AND assignee_code = '' AND created_at < NOW() - ($1::int * INTERVAL '1 hour'))::int AS unassigned_count
+       FROM tickets`,
+      [warnHours]
+    )
+    const { overdue_count, unassigned_count } = slaRes.rows[0] || { overdue_count: 0, unassigned_count: 0 }
+    if (overdue_count === 0 && unassigned_count === 0) return { ok: true, alertsSent: 0 }
+
+    const title = `⏰ แจ้งเตือน SLA — Veda Ops`
+    const message = `ใบงานเกินกำหนด SLA: ${overdue_count} รายการ | ไม่มีผู้รับผิดชอบเกิน ${warnHours} ชม.: ${unassigned_count} รายการ`
+    await notifyRoleUsers(['admin', 'requests'], { title, body: message, category: 'sla' }, broadcastFn)
+    await dispatchExternalAlert({ channel: 'TELEGRAM', title, message })
+    await dispatchExternalAlert({ channel: 'LINE', title, message })
+    await query(
+      `INSERT INTO alert_settings (key, value_json, updated_at)
+       VALUES ('lastSlaAlertAt', $1::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = NOW()`,
+      [JSON.stringify({ at: new Date().toISOString(), overdue_count, unassigned_count })]
+    )
+    return { ok: true, overdue_count, unassigned_count }
+  } catch (err) {
+    console.warn('[SLA Monitor] Check skipped:', err.message)
+    return { ok: false, error: err.message }
+  }
+}
+
 export async function handleAlertRoutes(req, res, pathname, { readJsonBody, sendJson, broadcastSseEvent }) {
   if (req.method === 'GET' && pathname === '/api/notifications') {
     const user = await requireAuth(req, res)

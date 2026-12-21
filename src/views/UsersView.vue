@@ -1,8 +1,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { UserPlus, X } from 'lucide-vue-next'
+import { UserPlus, KeyRound, X } from 'lucide-vue-next'
 import { apiRequest } from '../api/client.js'
-import { pickI18n } from '../i18n/index.js'
+import { t, pickI18n } from '../i18n/index.js'
 
 const tab = ref('staff')
 const search = ref('')
@@ -25,6 +25,8 @@ const form = ref({
   password: '',
   roles: ['inspections', 'requests']
 })
+
+const resetModal = ref({ open: false, account: null, newPassword: '', msg: '', error: '' })
 
 async function loadAll() {
   const res = await apiRequest('/api/users/master')
@@ -59,6 +61,33 @@ async function toggleRole(account, roleCode) {
   account.roles = nextRoles
 }
 
+async function toggleActive(account) {
+  const nextActive = !account.is_active
+  await apiRequest(`/api/users/accounts/${account.id}/roles`, {
+    method: 'PATCH',
+    body: { is_active: nextActive }
+  })
+  account.is_active = nextActive
+}
+
+function openResetPassword(account) {
+  resetModal.value = { open: true, account, newPassword: '', msg: '', error: '' }
+}
+
+async function submitResetPassword() {
+  if (!resetModal.value.account || resetModal.value.newPassword.length < 6) {
+    resetModal.value.error = t.value.users.newPwPh
+    return
+  }
+  resetModal.value.error = ''
+  await apiRequest(`/api/users/accounts/${resetModal.value.account.id}/reset-password`, {
+    method: 'POST',
+    body: { password: resetModal.value.newPassword }
+  })
+  resetModal.value.msg = '✅ Updated'
+  setTimeout(() => { resetModal.value.open = false }, 700)
+}
+
 async function createStaff() {
   if (!form.value.full_name.trim()) return
   await apiRequest('/api/users/staff', { method: 'POST', body: form.value })
@@ -72,15 +101,15 @@ async function createStaff() {
   <div>
     <div class="section-header">
       <div class="tabs-bar" style="margin-bottom: 0">
-        <button type="button" class="tab-btn" :class="{ active: tab === 'staff' }" @click="tab = 'staff'">บุคลากร ({{ data.staff.length }})</button>
-        <button type="button" class="tab-btn" :class="{ active: tab === 'accounts' }" @click="tab = 'accounts'">บัญชีผู้ใช้ &amp; RBAC ({{ data.accounts.length }})</button>
-        <button type="button" class="tab-btn" :class="{ active: tab === 'departments' }" @click="tab = 'departments'">แผนก ({{ data.departments.length }})</button>
-        <button type="button" class="tab-btn" :class="{ active: tab === 'objects' }" @click="tab = 'objects'">อาคาร/วิลล่า ({{ data.objects.length }})</button>
+        <button type="button" class="tab-btn" :class="{ active: tab === 'staff' }" @click="tab = 'staff'">{{ t.users.tabStaff }} ({{ data.staff.length }})</button>
+        <button type="button" class="tab-btn" :class="{ active: tab === 'accounts' }" @click="tab = 'accounts'">{{ t.users.tabAccounts }} ({{ data.accounts.length }})</button>
+        <button type="button" class="tab-btn" :class="{ active: tab === 'departments' }" @click="tab = 'departments'">{{ t.users.tabDepts }} ({{ data.departments.length }})</button>
+        <button type="button" class="tab-btn" :class="{ active: tab === 'objects' }" @click="tab = 'objects'">{{ t.users.tabObjects }} ({{ data.objects.length }})</button>
       </div>
-      <div style="display: flex; gap: 8px">
-        <input v-model="search" type="search" class="search-input" placeholder="ค้นหาชื่อ / แผนก / เบอร์..." />
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <input v-model="search" type="search" class="search-input" :placeholder="t.users.searchPh" />
         <button type="button" class="btn-primary" style="width: auto" @click="showAdd = true">
-          <UserPlus :size="16" /> เพิ่มพนักงาน
+          <UserPlus :size="16" /> {{ t.users.addBtn }}
         </button>
       </div>
     </div>
@@ -90,10 +119,10 @@ async function createStaff() {
         <table class="data-table">
           <thead>
             <tr>
-              <th>ชื่อ-สกุล</th>
-              <th>แผนก</th>
-              <th>ตำแหน่ง</th>
-              <th>เบอร์โทร</th>
+              <th>Name</th>
+              <th>Department</th>
+              <th>Position</th>
+              <th>Phone</th>
               <th>Username</th>
             </tr>
           </thead>
@@ -112,7 +141,7 @@ async function createStaff() {
         <div v-for="s in filteredStaff" :key="'ms-' + s.id" class="m-card">
           <div class="m-card-head">
             <div class="m-card-title">{{ s.full_name }}</div>
-            <a v-if="s.phone" :href="'tel:' + s.phone" class="status-badge badge-teal" style="text-decoration: none">📞 โทร</a>
+            <a v-if="s.phone" :href="'tel:' + s.phone" class="status-badge badge-teal" style="text-decoration: none">📞 {{ t.callStaff }}</a>
           </div>
           <div class="m-card-meta">
             <span>{{ pickI18n(s.department_i18n, s.department_name) || '—' }}</span>
@@ -127,16 +156,34 @@ async function createStaff() {
         <thead>
           <tr>
             <th>Username</th>
-            <th>ชื่อแสดงผล</th>
+            <th>Display Name</th>
+            <th>Status</th>
             <th v-for="r in data.roles" :key="r.code">{{ pickI18n(r.name_i18n, r.code) }}</th>
+            <th>Password</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="a in filteredAccounts" :key="a.id">
             <td><code>{{ a.username }}</code></td>
             <td>{{ a.display_name }}</td>
+            <td>
+              <button
+                type="button"
+                class="status-badge"
+                :class="a.is_active ? 'badge-green' : 'badge-gray'"
+                style="border: none; cursor: pointer"
+                @click="toggleActive(a)"
+              >
+                {{ a.is_active ? t.users.active : t.users.disabled }}
+              </button>
+            </td>
             <td v-for="r in data.roles" :key="r.code" style="text-align: center">
               <input type="checkbox" :checked="(a.roles || []).includes(r.code)" @change="toggleRole(a, r.code)" />
+            </td>
+            <td>
+              <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="openResetPassword(a)">
+                <KeyRound :size="13" /> {{ t.users.resetPwBtn }}
+              </button>
             </td>
           </tr>
         </tbody>
@@ -145,7 +192,7 @@ async function createStaff() {
 
     <div v-else-if="tab === 'departments'" class="table-wrap">
       <table class="data-table">
-        <thead><tr><th>รหัส</th><th>ชื่อแผนก</th></tr></thead>
+        <thead><tr><th>Code</th><th>Department</th></tr></thead>
         <tbody>
           <tr v-for="d in data.departments" :key="d.id">
             <td><code>{{ d.external_code }}</code></td>
@@ -157,7 +204,7 @@ async function createStaff() {
 
     <div v-else class="table-wrap">
       <table class="data-table">
-        <thead><tr><th>รหัส</th><th>ชื่ออาคาร / วิลล่า</th></tr></thead>
+        <thead><tr><th>Code</th><th>Building / Villa</th></tr></thead>
         <tbody>
           <tr v-for="o in data.objects" :key="o.id">
             <td><code>{{ o.external_code }}</code></td>
@@ -167,39 +214,59 @@ async function createStaff() {
       </table>
     </div>
 
+    <!-- Add Staff Modal -->
     <div v-if="showAdd" class="modal-backdrop" @click.self="showAdd = false">
       <div class="modal-card">
         <div class="modal-head">
-          <h3>เพิ่มพนักงานใหม่</h3>
+          <h3>{{ t.users.addBtn }}</h3>
           <button type="button" class="btn-secondary" @click="showAdd = false"><X :size="16" /></button>
         </div>
         <form @submit.prevent="createStaff">
           <div class="field-group">
-            <label class="field-label">ชื่อ-นามสกุล *</label>
+            <label class="field-label">Full Name *</label>
             <input v-model="form.full_name" type="text" class="field-input" required />
           </div>
           <div class="field-group">
-            <label class="field-label">แผนก</label>
+            <label class="field-label">Department</label>
             <select v-model="form.department_code" class="field-input">
-              <option value="">— เลือกแผนก —</option>
+              <option value="">—</option>
               <option v-for="d in data.departments" :key="d.external_code" :value="d.external_code">
                 {{ pickI18n(d.name_i18n, d.name) }}
               </option>
             </select>
           </div>
           <div class="field-group">
-            <label class="field-label">เบอร์โทร</label>
+            <label class="field-label">Phone</label>
             <input v-model="form.phone" type="text" class="field-input" />
           </div>
           <div class="field-group">
-            <label class="field-label">Username (ถ้าต้องการสร้างบัญชีล็อกอิน)</label>
+            <label class="field-label">Username</label>
             <input v-model="form.username" type="text" class="field-input" />
           </div>
           <div v-if="form.username" class="field-group">
-            <label class="field-label">รหัสผ่านเริ่มต้น</label>
+            <label class="field-label">{{ t.password }}</label>
             <input v-model="form.password" type="password" class="field-input" />
           </div>
-          <button type="submit" class="btn-primary">บันทึกพนักงาน</button>
+          <button type="submit" class="btn-primary">{{ t.save }}</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Reset Password Modal -->
+    <div v-if="resetModal.open" class="modal-backdrop" @click.self="resetModal.open = false">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>{{ t.users.resetPwTitle }}: {{ resetModal.account?.username }}</h3>
+          <button type="button" class="btn-secondary" @click="resetModal.open = false"><X :size="16" /></button>
+        </div>
+        <form @submit.prevent="submitResetPassword">
+          <div class="field-group">
+            <label class="field-label">{{ t.password }}</label>
+            <input v-model="resetModal.newPassword" type="password" class="field-input" :placeholder="t.users.newPwPh" required />
+          </div>
+          <div v-if="resetModal.error" class="warning-banner" style="background: #fee2e2; color: #991b1b; margin-bottom: 10px">{{ resetModal.error }}</div>
+          <div v-if="resetModal.msg" class="warning-banner" style="background: #dcfce7; color: #166534; margin-bottom: 10px">{{ resetModal.msg }}</div>
+          <button type="submit" class="btn-primary">{{ t.save }}</button>
         </form>
       </div>
     </div>

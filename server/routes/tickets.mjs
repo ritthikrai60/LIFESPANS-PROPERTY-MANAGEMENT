@@ -19,15 +19,26 @@ export async function handleTicketRoutes(req, res, pathname, url, { readJsonBody
       `)
     ).rows
 
+    const lang = ['th', 'en', 'ru'].includes(url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'th'
+    const csvStatusMap = {
+      new: { th: 'ใหม่', en: 'New', ru: 'Новая' },
+      open: { th: 'กำลังดำเนินการ', en: 'In Progress', ru: 'В работе' },
+      in_progress: { th: 'กำลังดำเนินการ', en: 'In Progress', ru: 'В работе' },
+      done: { th: 'เสร็จสิ้น', en: 'Done', ru: 'Выполнено' },
+      closed: { th: 'ปิดงานแล้ว', en: 'Closed', ru: 'Закрыто' },
+      cancelled: { th: 'ยกเลิก', en: 'Cancelled', ru: 'Отменено' }
+    }
+
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
     const header = ['ID', 'Ticket#', 'Status', 'Priority', 'Subject', 'Object', 'Location', 'Department', 'Initiator', 'Assignee', 'Due', 'Created']
     const lines = [header.map(esc).join(',')]
     for (const r of rows) {
+      const stLabel = csvStatusMap[String(r.status || '').toLowerCase()]?.[lang] || r.status
       lines.push(
         [
           r.id,
           r.ticket_number,
-          r.status,
+          stLabel,
           r.priority,
           r.subject,
           r.object_name,
@@ -230,6 +241,11 @@ export async function handleTicketRoutes(req, res, pathname, url, { readJsonBody
     const finishedAt =
       ['done', 'closed'].includes(nextStatus) && !prev.finished_at ? new Date().toISOString() : prev.finished_at
 
+    const prevMeta = prev.raw_meta && typeof prev.raw_meta === 'object' ? prev.raw_meta : {}
+    const nextMeta = Array.isArray(body.after_photos)
+      ? { ...prevMeta, after_photos: body.after_photos }
+      : prevMeta
+
     const upd = await query(
       `UPDATE tickets SET
          status = $1,
@@ -240,18 +256,20 @@ export async function handleTicketRoutes(req, res, pathname, url, { readJsonBody
          work_notes = $6,
          accepted_at = $7,
          finished_at = $8,
+         raw_meta = $9::jsonb,
          updated_at = NOW()
-       WHERE id = $9
+       WHERE id = $10
        RETURNING *`,
       [
         nextStatus,
-        statusLabels[nextStatus] || nextStatus,
+        nextStatus,
         body.priority !== undefined ? String(body.priority) : prev.priority,
         body.assignee_code !== undefined ? String(body.assignee_code) : prev.assignee_code,
         body.assignee_name !== undefined ? String(body.assignee_name) : prev.assignee_name,
         body.work_notes !== undefined ? String(body.work_notes) : prev.work_notes,
         acceptedAt,
         finishedAt,
+        JSON.stringify(nextMeta),
         id
       ]
     )

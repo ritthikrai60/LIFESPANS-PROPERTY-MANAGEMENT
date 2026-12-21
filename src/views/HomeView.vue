@@ -12,6 +12,11 @@ const summary = ref(null)
 const roleMode = ref('admin') // 'admin' | 'housekeeping' | 'technician'
 
 onMounted(async () => {
+  const roles = authState.user?.roles || []
+  if (roles.includes('admin')) roleMode.value = 'admin'
+  else if (roles.includes('ppr')) roleMode.value = 'technician'
+  else if (roles.includes('inspections')) roleMode.value = 'housekeeping'
+
   try {
     const res = await apiRequest('/api/dashboard/summary')
     summary.value = res.summary
@@ -33,8 +38,8 @@ const moduleCards = computed(() => {
       id: 'requests',
       role: 'requests',
       icon: ClipboardList,
-      fg: '#0d9488',
-      bg: 'rgba(13, 148, 136, 0.12)',
+      fg: '#ffffff',
+      bg: 'var(--energy-teal)',
       title: t.value.modules.requests.title,
       desc: t.value.modules.requests.desc
     },
@@ -42,8 +47,8 @@ const moduleCards = computed(() => {
       id: 'users',
       role: 'users',
       icon: Users,
-      fg: '#ca8a04',
-      bg: 'rgba(202, 138, 4, 0.12)',
+      fg: '#ffffff',
+      bg: 'var(--energy-amber)',
       title: t.value.modules.users.title,
       desc: t.value.modules.users.desc
     },
@@ -51,8 +56,8 @@ const moduleCards = computed(() => {
       id: 'ppr',
       role: 'ppr',
       icon: Wrench,
-      fg: '#16a34a',
-      bg: 'rgba(22, 163, 74, 0.12)',
+      fg: '#ffffff',
+      bg: 'var(--energy-emerald)',
       title: t.value.modules.ppr.title,
       desc: t.value.modules.ppr.desc
     },
@@ -60,8 +65,8 @@ const moduleCards = computed(() => {
       id: 'inspections',
       role: 'inspections',
       icon: QrCode,
-      fg: '#db2777',
-      bg: 'rgba(219, 39, 119, 0.12)',
+      fg: '#ffffff',
+      bg: 'var(--energy-rose)',
       title: t.value.modules.inspections.title,
       desc: t.value.modules.inspections.desc
     },
@@ -69,8 +74,8 @@ const moduleCards = computed(() => {
       id: 'procurement',
       role: 'procurement',
       icon: ShoppingCart,
-      fg: '#1d7afc',
-      bg: 'rgba(29, 122, 252, 0.12)',
+      fg: '#ffffff',
+      bg: 'var(--energy-blue)',
       title: t.value.modules.procurement.title,
       desc: t.value.modules.procurement.desc
     }
@@ -118,7 +123,7 @@ const moduleCards = computed(() => {
           @click="emit('open-module', 'inspections')"
         >
           <QrCode :size="24" />
-          <span>สแกน QR / เริ่มตรวจห้อง</span>
+          <span>{{ t.quickActions.scanRoom }}</span>
         </button>
         <button
           type="button"
@@ -127,12 +132,12 @@ const moduleCards = computed(() => {
           @click="emit('quick-repair')"
         >
           <AlertTriangle :size="22" />
-          <span>เจอของเสีย! แจ้งซ่อมด่วน</span>
+          <span>{{ t.quickActions.urgentRepair }}</span>
         </button>
       </div>
       <div v-if="summary" style="margin-top: 18px; display: flex; gap: 20px; flex-wrap: wrap; font-size: 14px; color: #475569">
-        <span><CheckCircle2 :size="16" style="vertical-align: middle; color: #16a34a" /> ตรวจแล้ววันนี้: <strong>{{ summary.inspections.roundsToday }}</strong> รอบ</span>
-        <span>ห้อง/พื้นที่ทั้งหมด: <strong>{{ summary.inspections.rooms }}</strong> ห้อง</span>
+        <span><CheckCircle2 :size="16" style="vertical-align: middle; color: #16a34a" /> {{ t.quickActions.roundsDoneToday }}: <strong>{{ summary.inspections.roundsToday }}</strong> {{ t.quickActions.roundsUnit }}</span>
+        <span>{{ t.quickActions.roomsTotalLabel }}: <strong>{{ summary.inspections.rooms }}</strong> {{ t.quickActions.roomsUnit }}</span>
       </div>
     </div>
 
@@ -146,7 +151,7 @@ const moduleCards = computed(() => {
           @click="emit('open-module', 'requests')"
         >
           <ClipboardList :size="22" />
-          <span>ดูคิวงานซ่อม ({{ summary?.requests?.open || 0 }} งานเปิด)</span>
+          <span>{{ t.quickActions.viewRepairQueue }} ({{ summary?.requests?.open || 0 }} {{ t.quickActions.openJobsUnit }})</span>
         </button>
         <button
           type="button"
@@ -155,7 +160,7 @@ const moduleCards = computed(() => {
           @click="emit('open-module', 'ppr')"
         >
           <Wrench :size="22" />
-          <span>งานบำรุงรักษา PPR ({{ summary?.ppr?.overdue || 0 }} เกินกำหนด)</span>
+          <span>{{ t.quickActions.pprWork }} ({{ summary?.ppr?.overdue || 0 }} {{ t.quickActions.overdueUnit }})</span>
         </button>
       </div>
     </div>

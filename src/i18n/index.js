@@ -106,6 +106,74 @@ const MESSAGES = {
     callStaff: 'โทรออก',
     cameraQrTitle: 'ส่องกล้องไปที่ป้าย QR ห้อง',
     cameraNotSupported: 'อุปกรณ์นี้ไม่รองรับการสแกนอัตโนมัติ — เลือกห้องจากรายการด้านล่างได้ทันที',
+    nav: { tickets: 'แจ้งซ่อม', ppr: 'PPR', home: 'หน้าหลัก', more: 'เพิ่มเติม' },
+    qrApprove: {
+      btn: 'อนุมัติ QR Login (PC)',
+      title: 'อนุมัติการเข้าสู่ระบบบนคอมพิวเตอร์',
+      placeholder: 'วาง Token ที่แสดงบนหน้าจอคอมพิวเตอร์',
+      submit: 'ยืนยันอนุมัติเข้าสู่ระบบ',
+      success: 'อนุมัติการเข้าสู่ระบบเรียบร้อยแล้ว!'
+    },
+    quickActions: {
+      scanRoom: 'สแกน QR / เริ่มตรวจห้อง',
+      urgentRepair: 'เจอของเสีย! แจ้งซ่อมด่วน',
+      roundsDoneToday: 'ตรวจแล้ววันนี้',
+      roomsTotalLabel: 'ห้อง/พื้นที่ทั้งหมด',
+      roundsUnit: 'รอบ',
+      roomsUnit: 'ห้อง',
+      viewRepairQueue: 'ดูคิวงานซ่อม',
+      openJobsUnit: 'งานเปิด',
+      pprWork: 'งานบำรุงรักษา PPR',
+      overdueUnit: 'เกินกำหนด'
+    },
+    tickets: {
+      total: 'ใบงานทั้งหมด', open: 'เปิดอยู่ / รอดำเนินการ', overdue: 'เกินกำหนด SLA', closed: 'ปิดงานแล้ว',
+      tabAll: 'ทั้งหมด', tabOpen: 'เปิดอยู่', tabOverdue: 'เกินกำหนด', tabClosed: 'ปิดแล้ว',
+      search: 'ค้นหาเลขที่ / หัวข้อ / ห้อง...', exportCsv: 'Export CSV', newBtn: 'แจ้งซ่อม / สร้างคำขอ',
+      colNo: 'เลขที่', colStatus: 'สถานะ', colSubject: 'หัวเรื่อง / อาการ', colLocation: 'สถานที่ / ห้อง',
+      colInitiator: 'ผู้แจ้ง', colAssignee: 'ผู้รับผิดชอบ', colDate: 'วันที่สร้าง', unassigned: 'รอจ่ายงาน',
+      loading: 'กำลังโหลดข้อมูล...', empty: 'ไม่พบรายการ',
+      createTitle: 'แจ้งซ่อม / สร้างคำขอใหม่', subjectLabel: 'หัวเรื่อง / อาการที่พบ *',
+      locationLabel: 'อาคาร / โซน และห้องที่แน่นอน', priorityLabel: 'ความเร่งด่วน',
+      prioLow: 'ต่ำ', prioNormal: 'ปกติ', prioUrgent: 'ด่วนมาก',
+      descLabel: 'รายละเอียดเพิ่มเติม', photoLabel: 'ถ่ายรูป / แนบภาพ (ประทับเวลาอัตโนมัติ)',
+      takePhoto: 'ถ่ายรูป / เลือกรูป', submit: 'ส่งใบแจ้งซ่อม', saving: 'กำลังบันทึก...',
+      assigneeLabel: 'มอบหมายช่างผู้รับผิดชอบ', workNotesLabel: 'บันทึกผลการซ่อม',
+      afterPhotoLabel: 'รูปหลังซ่อม (After Photo)', acceptBtn: 'รับงาน / กำลังซ่อม',
+      closeBtn: 'ปิดงานเสร็จสิ้น', reqPartsBtn: 'ขอซื้ออะไหล่', saveAssignBtn: 'บันทึกการมอบหมาย',
+      comments: 'ความคิดเห็น', commentPh: 'พิมพ์ข้อความติดตามงาน...', send: 'ส่ง',
+      beforePhotos: 'รูปก่อนซ่อม', afterPhotos: 'รูปหลังซ่อม'
+    },
+    checklists: {
+      tabInspect: 'ตรวจตรา / สแกน QR', tabHeatmap: 'ผังอาคาร Heatmap', tabJournal: 'ประวัติการตรวจ', tabRooms: 'ห้อง & รหัส QR',
+      qrPh: 'สแกน/วางรหัส QR ห้อง (เช่น chk_r1)', openBtn: 'เปิดเช็คลิสต์', allFloors: 'ทุกชั้น',
+      roomSearchPh: 'ค้นหาเลขห้อง / ชื่อห้อง...', todayRounds: 'วันนี้', roundsUnit: 'รอบ',
+      backRooms: 'กลับรายการห้อง', selectAll: 'เลือกทั้งหมด', photoReqWarn: 'จำเป็นต้องถ่ายรูปยืนยันก่อนบันทึก',
+      submitBtn: 'บันทึกการตรวจ', reportBtn: 'แจ้งซ่อมจุดนี้', printQrBtn: 'พิมพ์สติกเกอร์ QR',
+      verifyPass: 'ตรวจผ่าน', verifyReject: 'ตีกลับ', verified: 'ตรวจผ่านแล้ว', rejected: 'ตีกลับ'
+    },
+    ppr: {
+      units: 'อุปกรณ์ทั้งหมด', plans: 'แผนบำรุงรักษา', overdue: 'เกินกำหนด (Overdue)', openOrders: 'ใบสั่งงานเปิดอยู่',
+      tabPlans: 'แผนบำรุงรักษา (Batch)', tabOrders: 'ใบสั่งงานกะ', tabUnits: 'ทะเบียนอุปกรณ์', tabJournal: 'ประวัติซ่อมบำรุง',
+      allZones: 'ทุกโซน', searchPh: 'ค้นหาอุปกรณ์ / รายการ...', onlyOverdue: 'แสดงเฉพาะงานที่เกินกำหนด',
+      qrLookupPh: 'ค้นหา/สแกนรหัสอุปกรณ์ (เช่น ppu_unit_1)', qrLookupBtn: 'ดูประวัติเครื่อง',
+      selected: 'เลือกแล้ว', items: 'รายการ', createOrder: 'สร้างใบสั่งงานกะ', batchComplete: 'ปิดงานที่เลือกเป็นชุด',
+      statusOverdue: 'เกินกำหนด', statusDone: 'เสร็จแล้ว', statusPlanned: 'ตามแผน', closeOrder: 'ปิดใบงาน'
+    },
+    procurement: {
+      tabRequests: 'ใบขอซื้อ', tabMaterials: 'คลังวัสดุ & สต็อก', tabRefs: 'หมวดค่าใช้จ่าย & คู่ค้า',
+      newBtn: 'สร้างใบขอซื้อ', addMatBtn: 'เพิ่มวัสดุใหม่', lowStock: 'สต็อกต่ำ',
+      approveBtn: 'อนุมัติงบ', buyBtn: 'สั่งซื้อ', receiveBtn: 'รับสินค้า',
+      createTitle: 'สร้างใบขอซื้อใหม่', deptLabel: 'แผนก', costLabel: 'หมวดค่าใช้จ่าย', supplierLabel: 'คู่ค้า / ร้านค้า',
+      justLabel: 'รายการที่ขอซื้อ / เหตุผล *', submitBtn: 'ส่งใบขอซื้อ',
+      matName: 'ชื่อวัสดุ / อะไหล่ *', matUnit: 'หน่วยนับ', matQty: 'จำนวนเริ่มต้น', matMin: 'จุดเตือนสต็อกต่ำ'
+    },
+    users: {
+      tabStaff: 'บุคลากร', tabAccounts: 'บัญชีผู้ใช้ & RBAC', tabDepts: 'แผนก', tabObjects: 'อาคาร/วิลล่า',
+      searchPh: 'ค้นหาชื่อ / แผนก / เบอร์...', addBtn: 'เพิ่มพนักงาน',
+      resetPwBtn: 'รีเซ็ตรหัสผ่าน', resetPwTitle: 'รีเซ็ตรหัสผ่านบัญชี', newPwPh: 'รหัสผ่านใหม่อย่างน้อย 6 ตัวอักษร',
+      active: 'ใช้งานอยู่', disabled: 'ปิดใช้งาน'
+    },
     roleModes: {
       admin: 'ผู้บริหาร (Command Center)',
       housekeeping: 'โหมดแม่บ้าน (Quick Scan)',
@@ -178,6 +246,74 @@ const MESSAGES = {
     callStaff: 'Call',
     cameraQrTitle: 'Point camera at room QR code',
     cameraNotSupported: 'Auto-scan unsupported on this browser — pick a room below.',
+    nav: { tickets: 'Tickets', ppr: 'PPR', home: 'Home', more: 'More' },
+    qrApprove: {
+      btn: 'Approve QR Login (PC)',
+      title: 'Approve Desktop QR Sign-In',
+      placeholder: 'Paste token shown on desktop screen',
+      submit: 'Approve Sign-In',
+      success: 'Desktop login approved!'
+    },
+    quickActions: {
+      scanRoom: 'Scan QR / Inspect Room',
+      urgentRepair: 'Found issue! Urgent Repair',
+      roundsDoneToday: 'Completed today',
+      roomsTotalLabel: 'Total QR Rooms',
+      roundsUnit: 'rounds',
+      roomsUnit: 'rooms',
+      viewRepairQueue: 'Open Repair Queue',
+      openJobsUnit: 'open',
+      pprWork: 'PPR Maintenance',
+      overdueUnit: 'overdue'
+    },
+    tickets: {
+      total: 'Total Tickets', open: 'Open / Active', overdue: 'SLA Overdue', closed: 'Closed',
+      tabAll: 'All', tabOpen: 'Open', tabOverdue: 'Overdue', tabClosed: 'Closed',
+      search: 'Search #, subject, room...', exportCsv: 'Export CSV', newBtn: 'New Request',
+      colNo: 'Ticket#', colStatus: 'Status', colSubject: 'Subject', colLocation: 'Location',
+      colInitiator: 'Initiator', colAssignee: 'Assignee', colDate: 'Created', unassigned: 'Unassigned',
+      loading: 'Loading...', empty: 'No tickets found',
+      createTitle: 'Create Repair Request', subjectLabel: 'Subject / Issue *',
+      locationLabel: 'Building / Exact Location', priorityLabel: 'Priority',
+      prioLow: 'Low', prioNormal: 'Normal', prioUrgent: 'Urgent',
+      descLabel: 'Description', photoLabel: 'Photo Proof (Auto-Watermarked)',
+      takePhoto: 'Take / Pick Photo', submit: 'Submit Ticket', saving: 'Saving...',
+      assigneeLabel: 'Assign Technician', workNotesLabel: 'Resolution Notes',
+      afterPhotoLabel: 'After-Repair Photo', acceptBtn: 'Accept / In Progress',
+      closeBtn: 'Close Ticket', reqPartsBtn: 'Request Parts', saveAssignBtn: 'Save Assignment',
+      comments: 'Comments', commentPh: 'Add follow-up note...', send: 'Send',
+      beforePhotos: 'Before Photos', afterPhotos: 'After Photos'
+    },
+    checklists: {
+      tabInspect: 'Inspect / Scan QR', tabHeatmap: 'Building Heatmap', tabJournal: 'Journal', tabRooms: 'Rooms & QR',
+      qrPh: 'Scan/paste room QR (e.g. chk_r1)', openBtn: 'Open Checklist', allFloors: 'All Floors',
+      roomSearchPh: 'Search room # or name...', todayRounds: 'Today', roundsUnit: 'rounds',
+      backRooms: 'Back to Rooms', selectAll: 'Select All', photoReqWarn: 'Photo proof is required before submitting',
+      submitBtn: 'Submit Inspection', reportBtn: 'Report Repair', printQrBtn: 'Print QR Stickers',
+      verifyPass: 'Verify OK', verifyReject: 'Reject', verified: 'Verified', rejected: 'Rejected'
+    },
+    ppr: {
+      units: 'Equipment Units', plans: 'Maintenance Plans', overdue: 'Overdue', openOrders: 'Open Work Orders',
+      tabPlans: 'Maintenance Plans (Batch)', tabOrders: 'Work Orders', tabUnits: 'Equipment', tabJournal: 'Journal',
+      allZones: 'All Zones', searchPh: 'Search unit / task...', onlyOverdue: 'Show overdue only',
+      qrLookupPh: 'Scan/search equipment code (e.g. ppu_unit_1)', qrLookupBtn: 'Unit History',
+      selected: 'Selected', items: 'items', createOrder: 'Create Work Order', batchComplete: 'Batch Complete',
+      statusOverdue: 'Overdue', statusDone: 'Done', statusPlanned: 'Planned', closeOrder: 'Close Order'
+    },
+    procurement: {
+      tabRequests: 'Purchase Requests', tabMaterials: 'Materials & Stock', tabRefs: 'Cost Items & Suppliers',
+      newBtn: 'New Request', addMatBtn: 'Add Material', lowStock: 'Low Stock',
+      approveBtn: 'Approve Budget', buyBtn: 'Order', receiveBtn: 'Receive Goods',
+      createTitle: 'New Purchase Request', deptLabel: 'Department', costLabel: 'Cost Item', supplierLabel: 'Supplier',
+      justLabel: 'Items / Justification *', submitBtn: 'Submit Request',
+      matName: 'Material Name *', matUnit: 'Unit', matQty: 'Initial Qty', matMin: 'Min Stock Alert'
+    },
+    users: {
+      tabStaff: 'Staff', tabAccounts: 'Accounts & RBAC', tabDepts: 'Departments', tabObjects: 'Buildings / Villas',
+      searchPh: 'Search name / dept / phone...', addBtn: 'Add Staff',
+      resetPwBtn: 'Reset Password', resetPwTitle: 'Reset Account Password', newPwPh: 'New password (min 6 chars)',
+      active: 'Active', disabled: 'Disabled'
+    },
     roleModes: {
       admin: 'Executive (Command Center)',
       housekeeping: 'Housekeeping (Quick Scan)',
@@ -250,6 +386,74 @@ const MESSAGES = {
     callStaff: 'Позвонить',
     cameraQrTitle: 'Наведите камеру на QR-код помещения',
     cameraNotSupported: 'Автосканирование недоступно — выберите помещение ниже.',
+    nav: { tickets: 'Заявки', ppr: 'ППР', home: 'Главная', more: 'Ещё' },
+    qrApprove: {
+      btn: 'Подтвердить QR-вход (ПК)',
+      title: 'Подтверждение входа на компьютере',
+      placeholder: 'Вставьте токен с экрана ПК',
+      submit: 'Подтвердить вход',
+      success: 'Вход на ПК подтверждён!'
+    },
+    quickActions: {
+      scanRoom: 'Сканировать QR / Обход',
+      urgentRepair: 'Срочная заявка на ремонт',
+      roundsDoneToday: 'Выполнено сегодня',
+      roomsTotalLabel: 'Всего помещений QR',
+      roundsUnit: 'обх.',
+      roomsUnit: 'пом.',
+      viewRepairQueue: 'Очередь заявок',
+      openJobsUnit: 'открыто',
+      pprWork: 'Задачи ППР',
+      overdueUnit: 'просрочено'
+    },
+    tickets: {
+      total: 'Всего заявок', open: 'Открытые', overdue: 'Просрочено SLA', closed: 'Закрыто',
+      tabAll: 'Все', tabOpen: 'Открытые', tabOverdue: 'Просроченные', tabClosed: 'Закрытые',
+      search: 'Поиск №, темы, места...', exportCsv: 'Экспорт CSV', newBtn: 'Новая заявка',
+      colNo: '№', colStatus: 'Статус', colSubject: 'Тема / Проблема', colLocation: 'Место',
+      colInitiator: 'Инициатор', colAssignee: 'Исполнитель', colDate: 'Дата', unassigned: 'Не назначен',
+      loading: 'Загрузка...', empty: 'Заявки не найдены',
+      createTitle: 'Создание заявки на ремонт', subjectLabel: 'Тема / Описание проблемы *',
+      locationLabel: 'Объект / Точное место', priorityLabel: 'Приоритет',
+      prioLow: 'Низкий', prioNormal: 'Обычный', prioUrgent: 'Срочный',
+      descLabel: 'Подробности', photoLabel: 'Фото (с меткой времени)',
+      takePhoto: 'Сделать / выбрать фото', submit: 'Отправить заявку', saving: 'Сохранение...',
+      assigneeLabel: 'Назначить исполнителя', workNotesLabel: 'Комментарий по работе',
+      afterPhotoLabel: 'Фото после ремонта', acceptBtn: 'В работу',
+      closeBtn: 'Закрыть заявку', reqPartsBtn: 'Запросить запчасти', saveAssignBtn: 'Сохранить назначение',
+      comments: 'Комментарии', commentPh: 'Написать комментарий...', send: 'Отправить',
+      beforePhotos: 'Фото до ремонта', afterPhotos: 'Фото после ремонта'
+    },
+    checklists: {
+      tabInspect: 'Обход / QR', tabHeatmap: 'Карта помещений', tabJournal: 'Журнал', tabRooms: 'Помещения и QR',
+      qrPh: 'Сканируйте/введите QR (напр. chk_r1)', openBtn: 'Открыть чек-лист', allFloors: 'Все этажи',
+      roomSearchPh: 'Поиск номера/названия...', todayRounds: 'Сегодня', roundsUnit: 'обх.',
+      backRooms: 'К списку помещений', selectAll: 'Выбрать все', photoReqWarn: 'Необходимо приложить фото перед отправкой',
+      submitBtn: 'Сохранить обход', reportBtn: 'Заявка на ремонт', printQrBtn: 'Печать QR-наклеек',
+      verifyPass: 'Принято', verifyReject: 'Отклонить', verified: 'Проверено', rejected: 'Отклонено'
+    },
+    ppr: {
+      units: 'Оборудование', plans: 'Планы ТО', overdue: 'Просрочено', openOrders: 'Открытые наряды',
+      tabPlans: 'Планы ТО (Пакетно)', tabOrders: 'Наряды', tabUnits: 'Оборудование', tabJournal: 'Журнал',
+      allZones: 'Все зоны', searchPh: 'Поиск оборудования / работ...', onlyOverdue: 'Только просроченные',
+      qrLookupPh: 'Код оборудования (напр. ppu_unit_1)', qrLookupBtn: 'История ед.',
+      selected: 'Выбрано', items: 'шт.', createOrder: 'Создать наряд', batchComplete: 'Закрыть выбранные',
+      statusOverdue: 'Просрочено', statusDone: 'Выполнено', statusPlanned: 'По плану', closeOrder: 'Закрыть наряд'
+    },
+    procurement: {
+      tabRequests: 'Заявки на закупку', tabMaterials: 'Склад и материалы', tabRefs: 'Статьи и поставщики',
+      newBtn: 'Новая заявка', addMatBtn: 'Добавить материал', lowStock: 'Мало',
+      approveBtn: 'Согласовать', buyBtn: 'Заказать', receiveBtn: 'Принять товар',
+      createTitle: 'Новая заявка на закупку', deptLabel: 'Подразделение', costLabel: 'Статья затрат', supplierLabel: 'Поставщик',
+      justLabel: 'Список / Обоснование *', submitBtn: 'Отправить заявку',
+      matName: 'Название материала *', matUnit: 'Ед. изм.', matQty: 'Нач. остаток', matMin: 'Мин. порог'
+    },
+    users: {
+      tabStaff: 'Сотрудники', tabAccounts: 'Учётные записи и права', tabDepts: 'Отделы', tabObjects: 'Объекты',
+      searchPh: 'Поиск имени / отдела / тел...', addBtn: 'Добавить сотрудника',
+      resetPwBtn: 'Сбросить пароль', resetPwTitle: 'Сброс пароля аккаунта', newPwPh: 'Новый пароль (мин. 6 символов)',
+      active: 'Активен', disabled: 'Отключён'
+    },
     roleModes: {
       admin: 'Руководитель (Центр управления)',
       housekeeping: 'Клининг (Быстрый QR)',
