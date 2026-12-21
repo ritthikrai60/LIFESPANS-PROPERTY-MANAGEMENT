@@ -1,6 +1,6 @@
 export const APP_INFO = {
   name: 'Veda Ops Platform',
-  version: 'v0.5.4',
+  version: 'v0.5.5',
   releaseDate: '2026-12-21',
   stack: 'Vue 3 · Vite · Node.js · PostgreSQL 16 · Offline PWA',
   repoUrl: 'https://github.com/ritthikrai60/LIFESPANS-PROPERTY-MANAGEMENT'
@@ -8,9 +8,36 @@ export const APP_INFO = {
 
 export const CHANGELOG = [
   {
-    version: 'v0.5.4',
+    version: 'v0.5.5',
     date: '2026-12-21',
     tag: 'Latest',
+    title: {
+      th: 'หน้าต่างดูรายละเอียดใบขอซื้อ & วัสดุ + คอมเมนต์ติดตามงาน',
+      en: 'Procurement Request & Material Detail Modals with Comments',
+      ru: 'Детали заявок на закупку и материалов с комментариями'
+    },
+    highlights: {
+      th: [
+        'คลิกแถวใบขอซื้อ (ทั้ง Desktop และมือถือ) เพื่อดูรายละเอียด แก้แผนก/หมวด/คู่ค้า/งบประมาณ และเปลี่ยนสถานะได้ในหน้าเดียว',
+        'เพิ่มช่องความคิดเห็น / บันทึกติดตามใบขอซื้อ (GET/POST /api/procurement/requests/:id/comments)',
+        'คลิกรายการวัสดุในแท็บคลังเพื่อแก้ไขชื่อ หน่วยนับ จำนวนคงเหลือ และจุดเตือนสต็อกต่ำ'
+      ],
+      en: [
+        'Clickable Purchase Request rows & mobile cards open Detail Modal with editable dept/cost item/supplier/budget & workflow buttons',
+        'Added Purchase Request comments (GET/POST /api/procurement/requests/:id/comments)',
+        'Clickable Material rows open Edit Modal for name, unit, stock qty, and min stock threshold'
+      ],
+      ru: [
+        'Клик по строке заявки открывает карточку с редактированием отдела, статьи, поставщика, бюджета и статусов',
+        'Добавлены комментарии к заявкам на закупку',
+        'Клик по материалу открывает редактирование названия, единицы, остатка и минимального порога'
+      ]
+    }
+  },
+  {
+    version: 'v0.5.4',
+    date: '2026-12-21',
+    tag: 'Release',
     title: {
       th: 'อัปเกรดเป็น ZXing-C++ WASM + รองรับ Barcode 1D & ปุ่มไฟฉาย',
       en: 'ZXing-C++ WASM Scanner, 1D Barcode Support & Torch Toggle',

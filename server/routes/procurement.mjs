@@ -74,16 +74,57 @@ export async function handleProcurementRoutes(req, res, pathname, { readJsonBody
     return sendJson(res, 201, { ok: true, item: ins.rows[0] })
   }
 
-  // PATCH /api/procurement/requests/:id
+  // GET /api/procurement/requests/:id
   const reqMatch = pathname.match(/^\/api\/procurement\/requests\/(\d+)$/)
+  if (req.method === 'GET' && reqMatch) {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    if (!requireRole(user, ['procurement'])) return sendJson(res, 403, { error: 'Forbidden' })
+
+    const id = Number(reqMatch[1])
+    const rRes = await query('SELECT * FROM procurement_requests WHERE id = $1', [id])
+    if (rRes.rowCount === 0) return sendJson(res, 404, { error: 'Procurement request not found' })
+
+    const cmtRes = await query(
+      "SELECT * FROM comments WHERE entity_type = 'procurement_requests' AND entity_id = $1 ORDER BY created_at ASC",
+      [String(id)]
+    )
+    return sendJson(res, 200, { ok: true, item: rRes.rows[0], comments: cmtRes.rows })
+  }
+
+  // POST /api/procurement/requests/:id/comments
+  const cmtMatch = pathname.match(/^\/api\/procurement\/requests\/(\d+)\/comments$/)
+  if (req.method === 'POST' && cmtMatch) {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    if (!requireRole(user, ['procurement'])) return sendJson(res, 403, { error: 'Forbidden' })
+
+    const id = String(cmtMatch[1])
+    const body = await readJsonBody(req)
+    const text = String(body.body || '').trim()
+    if (!text) return sendJson(res, 400, { error: 'Comment text is required' })
+
+    const ins = await query(
+      `INSERT INTO comments (entity_type, entity_id, author_user_id, author_name, body)
+       VALUES ('procurement_requests', $1, $2, $3, $4) RETURNING *`,
+      [id, user.id, user.display_name || user.username, text]
+    )
+    return sendJson(res, 201, { ok: true, item: ins.rows[0] })
+  }
+
+  // PATCH /api/procurement/requests/:id
   if (req.method === 'PATCH' && reqMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
     if (!requireRole(user, ['procurement'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(reqMatch[1])
+    const curRes = await query('SELECT * FROM procurement_requests WHERE id = $1', [id])
+    if (curRes.rowCount === 0) return sendJson(res, 404, { error: 'Procurement request not found' })
+    const cur = curRes.rows[0]
+
     const body = await readJsonBody(req)
-    const status = String(body.status || 'approved')
+    const status = body.status !== undefined ? String(body.status) : cur.status
     const labels = {
       new: 'รออนุมัติงบ',
       approved: 'อนุมัติแล้ว — รอจัดซื้อ',
@@ -96,13 +137,31 @@ export async function handleProcurementRoutes(req, res, pathname, { readJsonBody
       `UPDATE procurement_requests SET
          status = $1,
          status_label = $2,
-         budget_approved = COALESCE(NULLIF($3, ''), budget_approved),
+         department_code = $3,
+         department_name = $4,
+         cost_item_code = $5,
+         cost_item_name = $6,
+         supplier_code = $7,
+         supplier_name = $8,
+         budget_approved = $9,
+         justification = $10,
          received_at = CASE WHEN $1 = 'received' THEN COALESCE(received_at, NOW()) ELSE received_at END
-       WHERE id = $4
+       WHERE id = $11
        RETURNING *`,
-      [status, labels[status] || status, String(body.budget_approved || ''), id]
+      [
+        status,
+        labels[status] || status,
+        body.department_code !== undefined ? String(body.department_code) : cur.department_code,
+        body.department_name !== undefined ? String(body.department_name) : cur.department_name,
+        body.cost_item_code !== undefined ? String(body.cost_item_code) : cur.cost_item_code,
+        body.cost_item_name !== undefined ? String(body.cost_item_name) : cur.cost_item_name,
+        body.supplier_code !== undefined ? String(body.supplier_code) : cur.supplier_code,
+        body.supplier_name !== undefined ? String(body.supplier_name) : cur.supplier_name,
+        body.budget_approved !== undefined ? String(body.budget_approved) : cur.budget_approved,
+        body.justification !== undefined ? String(body.justification) : cur.justification,
+        id
+      ]
     )
-    if (upd.rowCount === 0) return sendJson(res, 404, { error: 'Procurement request not found' })
     return sendJson(res, 200, { ok: true, item: upd.rows[0] })
   }
 
@@ -141,20 +200,36 @@ export async function handleProcurementRoutes(req, res, pathname, { readJsonBody
     if (!requireRole(user, ['procurement'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(matMatch[1])
+    const curRes = await query('SELECT * FROM materials WHERE id = $1', [id])
+    if (curRes.rowCount === 0) return sendJson(res, 404, { error: 'Material not found' })
+    const cur = curRes.rows[0]
+
     const body = await readJsonBody(req)
+    const nextName = body.name !== undefined ? String(body.name).trim() || cur.name : cur.name
+    const nextI18n = body.name_i18n && typeof body.name_i18n === 'object'
+      ? body.name_i18n
+      : body.name !== undefined
+        ? { th: nextName, en: nextName, ru: nextName }
+        : cur.name_i18n
+
     const upd = await query(
       `UPDATE materials SET
-         stock_qty = COALESCE($1, stock_qty),
-         min_qty = COALESCE($2, min_qty)
-       WHERE id = $3
+         name = $1,
+         name_i18n = $2::jsonb,
+         unit = $3,
+         stock_qty = $4,
+         min_qty = $5
+       WHERE id = $6
        RETURNING *`,
       [
-        body.stock_qty !== undefined ? Number(body.stock_qty) : null,
-        body.min_qty !== undefined ? Number(body.min_qty) : null,
+        nextName,
+        JSON.stringify(nextI18n || {}),
+        body.unit !== undefined ? String(body.unit).trim() : cur.unit,
+        body.stock_qty !== undefined ? Number(body.stock_qty) : cur.stock_qty,
+        body.min_qty !== undefined ? Number(body.min_qty) : cur.min_qty,
         id
       ]
     )
-    if (upd.rowCount === 0) return sendJson(res, 404, { error: 'Material not found' })
     return sendJson(res, 200, { ok: true, item: upd.rows[0] })
   }
 

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { Plus, X } from 'lucide-vue-next'
+import { Plus, MessageSquare, X } from 'lucide-vue-next'
 import { apiRequest } from '../api/client.js'
 import { t, currentLang, pickI18n, translateStatus, statusBadgeClass } from '../i18n/index.js'
 
@@ -28,6 +28,24 @@ const matForm = ref({
   min_qty: 5
 })
 
+// Request Detail Modal
+const detail = ref(null)
+const detailForm = ref({
+  department_code: '',
+  cost_item_code: '',
+  supplier_code: '',
+  budget_approved: '',
+  justification: ''
+})
+const detailComments = ref([])
+const newComment = ref('')
+const savingDetail = ref(false)
+
+// Material Detail Modal
+const matDetail = ref(null)
+const matDetailForm = ref({ name: '', unit: '', stock_qty: 0, min_qty: 0 })
+const savingMat = ref(false)
+
 async function loadData() {
   const res = await apiRequest('/api/procurement/overview')
   data.value = res
@@ -40,6 +58,12 @@ onMounted(async () => {
     showCreate.value = true
   }
 })
+
+function formatDate(val) {
+  if (!val) return '—'
+  const loc = currentLang.value === 'th' ? 'th-TH' : currentLang.value === 'ru' ? 'ru-RU' : 'en-US'
+  return new Date(val).toLocaleDateString(loc)
+}
 
 async function submitRequest() {
   if (!form.value.justification.trim()) return
@@ -58,6 +82,89 @@ async function submitRequest() {
   showCreate.value = false
   form.value.justification = ''
   await loadData()
+}
+
+async function openRequestDetail(r) {
+  const res = await apiRequest(`/api/procurement/requests/${r.id}`)
+  detail.value = res.item
+  detailComments.value = res.comments || []
+  newComment.value = ''
+  detailForm.value = {
+    department_code: res.item.department_code || '',
+    cost_item_code: res.item.cost_item_code || '',
+    supplier_code: res.item.supplier_code || '',
+    budget_approved: res.item.budget_approved || '',
+    justification: res.item.justification || ''
+  }
+}
+
+async function saveRequestDetail(nextStatus = undefined) {
+  if (!detail.value) return
+  savingDetail.value = true
+  try {
+    const dept = data.value.departments.find((d) => d.external_code === detailForm.value.department_code)
+    const cost = data.value.costItems.find((c) => c.external_code === detailForm.value.cost_item_code)
+    const sup = data.value.suppliers.find((s) => s.external_code === detailForm.value.supplier_code)
+    const body = {
+      department_code: detailForm.value.department_code,
+      department_name: dept ? pickI18n(dept.name_i18n, dept.name) : (detail.value.department_name || ''),
+      cost_item_code: detailForm.value.cost_item_code,
+      cost_item_name: cost ? pickI18n(cost.name_i18n, cost.name) : (detail.value.cost_item_name || ''),
+      supplier_code: detailForm.value.supplier_code,
+      supplier_name: sup ? pickI18n(sup.name_i18n, sup.name) : (detail.value.supplier_name || ''),
+      budget_approved: detailForm.value.budget_approved,
+      justification: detailForm.value.justification
+    }
+    if (nextStatus) body.status = nextStatus
+    const res = await apiRequest(`/api/procurement/requests/${detail.value.id}`, {
+      method: 'PATCH',
+      body
+    })
+    detail.value = res.item
+    await loadData()
+  } finally {
+    savingDetail.value = false
+  }
+}
+
+async function addComment() {
+  if (!detail.value || !newComment.value.trim()) return
+  const res = await apiRequest(`/api/procurement/requests/${detail.value.id}/comments`, {
+    method: 'POST',
+    body: { body: newComment.value.trim() }
+  })
+  detailComments.value.push(res.item)
+  newComment.value = ''
+}
+
+function openMaterialDetail(m) {
+  matDetail.value = m
+  matDetailForm.value = {
+    name: pickI18n(m.name_i18n, m.name),
+    unit: m.unit || 'ชิ้น',
+    stock_qty: Number(m.stock_qty || 0),
+    min_qty: Number(m.min_qty || 0)
+  }
+}
+
+async function saveMaterialDetail() {
+  if (!matDetail.value || !matDetailForm.value.name.trim()) return
+  savingMat.value = true
+  try {
+    await apiRequest(`/api/procurement/materials/${matDetail.value.id}`, {
+      method: 'PATCH',
+      body: {
+        name: matDetailForm.value.name.trim(),
+        unit: matDetailForm.value.unit.trim() || 'ชิ้น',
+        stock_qty: Number(matDetailForm.value.stock_qty || 0),
+        min_qty: Number(matDetailForm.value.min_qty || 0)
+      }
+    })
+    matDetail.value = null
+    await loadData()
+  } finally {
+    savingMat.value = false
+  }
 }
 
 async function submitMaterial() {
@@ -104,18 +211,19 @@ async function adjustStock(mat, delta) {
       </div>
     </div>
 
+    <!-- TAB 1: Purchase Requests -->
     <div v-if="tab === 'requests'">
       <div class="table-wrap desktop-table-wrap">
         <table class="data-table">
           <thead><tr><th>ID</th><th>Status</th><th>Justification</th><th>Author</th><th>Date</th><th>Action</th></tr></thead>
           <tbody>
-            <tr v-for="r in data.requests" :key="r.id">
+            <tr v-for="r in data.requests" :key="r.id" style="cursor: pointer" @click="openRequestDetail(r)">
               <td><strong>#{{ r.id }}</strong></td>
               <td><span class="status-badge" :class="statusBadgeClass(r.status, r.status_label)">{{ translateStatus(r.status, r.status_label) }}</span></td>
               <td>{{ r.justification || r.request_type || '—' }}</td>
               <td>{{ r.author_name || '—' }}</td>
-              <td>{{ r.requested_at ? new Date(r.requested_at).toLocaleDateString(currentLang === 'th' ? 'th-TH' : currentLang === 'ru' ? 'ru-RU' : 'en-US') : '—' }}</td>
-              <td style="display: flex; gap: 6px">
+              <td>{{ formatDate(r.requested_at) }}</td>
+              <td style="display: flex; gap: 6px" @click.stop>
                 <button v-if="r.status === 'new'" type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'approved')">{{ t.procurement.approveBtn }}</button>
                 <button v-if="r.status === 'approved'" type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'purchasing')">{{ t.procurement.buyBtn }}</button>
                 <button v-if="r.status !== 'received'" type="button" class="btn-primary" style="width: auto; padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'received')">{{ t.procurement.receiveBtn }}</button>
@@ -125,7 +233,7 @@ async function adjustStock(mat, delta) {
         </table>
       </div>
       <div class="mobile-card-list">
-        <div v-for="r in data.requests" :key="'mp-' + r.id" class="m-card">
+        <div v-for="r in data.requests" :key="'mp-' + r.id" class="m-card" style="cursor: pointer" @click="openRequestDetail(r)">
           <div class="m-card-head">
             <strong>#{{ r.id }}</strong>
             <span class="status-badge" :class="statusBadgeClass(r.status, r.status_label)">{{ translateStatus(r.status, r.status_label) }}</span>
@@ -133,20 +241,21 @@ async function adjustStock(mat, delta) {
           <div class="m-card-title">{{ r.justification || r.request_type || '—' }}</div>
           <div class="m-card-meta">
             <span>👤 {{ r.author_name || '—' }}</span>
-            <span>📅 {{ r.requested_at ? new Date(r.requested_at).toLocaleDateString(currentLang === 'th' ? 'th-TH' : currentLang === 'ru' ? 'ru-RU' : 'en-US') : '—' }}</span>
+            <span>📅 {{ formatDate(r.requested_at) }}</span>
           </div>
-          <div v-if="r.status !== 'received'" class="m-card-actions">
+          <div v-if="r.status !== 'received'" class="m-card-actions" @click.stop>
             <button type="button" class="btn-primary" @click="setStatus(r.id, 'received')">{{ t.procurement.receiveBtn }}</button>
           </div>
         </div>
       </div>
     </div>
 
+    <!-- TAB 2: Materials & Stock -->
     <div v-else-if="tab === 'materials'" class="table-wrap">
       <table class="data-table">
         <thead><tr><th>Code</th><th>Material</th><th>Unit</th><th>Stock</th><th>Adjust</th></tr></thead>
         <tbody>
-          <tr v-for="m in data.materials" :key="m.id">
+          <tr v-for="m in data.materials" :key="m.id" style="cursor: pointer" @click="openMaterialDetail(m)">
             <td><code>{{ m.external_code }}</code></td>
             <td>
               <strong>{{ pickI18n(m.name_i18n, m.name) }}</strong>
@@ -156,7 +265,7 @@ async function adjustStock(mat, delta) {
             </td>
             <td>{{ m.unit || 'pcs' }}</td>
             <td><strong>{{ m.stock_qty }}</strong></td>
-            <td style="display: flex; gap: 6px">
+            <td style="display: flex; gap: 6px" @click.stop>
               <button type="button" class="btn-secondary" style="padding: 4px 10px" @click="adjustStock(m, -1)">-1</button>
               <button type="button" class="btn-secondary" style="padding: 4px 10px" @click="adjustStock(m, 1)">+1</button>
             </td>
@@ -165,6 +274,7 @@ async function adjustStock(mat, delta) {
       </table>
     </div>
 
+    <!-- TAB 3: Cost Items & Suppliers -->
     <div v-else class="surface-card">
       <h3 style="margin-top: 0">{{ t.procurement.costLabel }} ({{ data.costItems.length }})</h3>
       <ul>
@@ -174,6 +284,117 @@ async function adjustStock(mat, delta) {
       <ul>
         <li v-for="s in data.suppliers" :key="s.id">{{ pickI18n(s.name_i18n, s.name) }}</li>
       </ul>
+    </div>
+
+    <!-- Purchase Request Detail Modal -->
+    <div v-if="detail" class="modal-backdrop" @click.self="detail = null">
+      <div class="modal-card" style="max-width: 620px; max-height: 90vh; overflow-y: auto">
+        <div class="modal-head">
+          <h3>{{ t.procurement.detailTitle }} #{{ detail.id }}</h3>
+          <button type="button" class="btn-secondary" @click="detail = null"><X :size="16" /></button>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px">
+          <span class="status-badge" :class="statusBadgeClass(detail.status, detail.status_label)">{{ translateStatus(detail.status, detail.status_label) }}</span>
+          <span class="status-badge">👤 {{ detail.author_name || '—' }}</span>
+          <span class="status-badge">{{ t.procurement.requestedAt }}: {{ formatDate(detail.requested_at) }}</span>
+          <span v-if="detail.received_at" class="status-badge badge-green">{{ t.procurement.receivedAt }}: {{ formatDate(detail.received_at) }}</span>
+        </div>
+
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-bottom: 14px">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <div class="field-group" style="margin-bottom: 10px">
+              <label class="field-label">{{ t.procurement.deptLabel }}</label>
+              <select v-model="detailForm.department_code" class="field-input">
+                <option value="">—</option>
+                <option v-for="d in data.departments" :key="d.external_code" :value="d.external_code">
+                  {{ pickI18n(d.name_i18n, d.name) }}
+                </option>
+              </select>
+            </div>
+            <div class="field-group" style="margin-bottom: 10px">
+              <label class="field-label">{{ t.procurement.costLabel }}</label>
+              <select v-model="detailForm.cost_item_code" class="field-input">
+                <option value="">—</option>
+                <option v-for="c in data.costItems" :key="c.external_code" :value="c.external_code">
+                  {{ pickI18n(c.name_i18n, c.name) }}
+                </option>
+              </select>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <div class="field-group" style="margin-bottom: 10px">
+              <label class="field-label">{{ t.procurement.supplierLabel }}</label>
+              <select v-model="detailForm.supplier_code" class="field-input">
+                <option value="">—</option>
+                <option v-for="s in data.suppliers" :key="s.external_code" :value="s.external_code">
+                  {{ pickI18n(s.name_i18n, s.name) }}
+                </option>
+              </select>
+            </div>
+            <div class="field-group" style="margin-bottom: 10px">
+              <label class="field-label">{{ t.procurement.budgetLabel }}</label>
+              <input v-model="detailForm.budget_approved" type="text" class="field-input" />
+            </div>
+          </div>
+          <div class="field-group" style="margin-bottom: 10px">
+            <label class="field-label">{{ t.procurement.justLabel }}</label>
+            <textarea v-model="detailForm.justification" rows="3" class="field-input"></textarea>
+          </div>
+          <button type="button" class="btn-secondary" :disabled="savingDetail" @click="saveRequestDetail()">
+            {{ t.procurement.saveChanges }}
+          </button>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px">
+          <button v-if="detail.status === 'new'" type="button" class="btn-secondary" @click="saveRequestDetail('approved')">{{ t.procurement.approveBtn }}</button>
+          <button v-if="detail.status === 'approved'" type="button" class="btn-secondary" @click="saveRequestDetail('purchasing')">{{ t.procurement.buyBtn }}</button>
+          <button v-if="detail.status !== 'received'" type="button" class="btn-primary" style="width: auto" @click="saveRequestDetail('received')">{{ t.procurement.receiveBtn }}</button>
+          <button v-if="detail.status !== 'cancelled' && detail.status !== 'received'" type="button" class="btn-danger-soft" @click="saveRequestDetail('cancelled')">{{ t.procurement.cancelBtn }}</button>
+        </div>
+
+        <div style="border-top: 1px solid #e2e8f0; padding-top: 12px">
+          <h4 style="margin: 0 0 8px; font-size: 14px"><MessageSquare :size="14" style="vertical-align: middle" /> {{ t.tickets.comments }} ({{ detailComments.length }})</h4>
+          <div v-for="c in detailComments" :key="c.id" style="background: #f8fafc; padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; font-size: 13px">
+            <strong>{{ c.author_name }}:</strong> {{ c.body }}
+          </div>
+          <form style="display: flex; gap: 8px; margin-top: 8px" @submit.prevent="addComment">
+            <input v-model="newComment" type="text" class="field-input" :placeholder="t.tickets.commentPh" />
+            <button type="submit" class="btn-primary" style="width: auto">{{ t.tickets.send }}</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Material Detail / Edit Modal -->
+    <div v-if="matDetail" class="modal-backdrop" @click.self="matDetail = null">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>{{ t.procurement.editMatTitle }} (<code>{{ matDetail.external_code }}</code>)</h3>
+          <button type="button" class="btn-secondary" @click="matDetail = null"><X :size="16" /></button>
+        </div>
+        <form @submit.prevent="saveMaterialDetail">
+          <div class="field-group">
+            <label class="field-label">{{ t.procurement.matName }}</label>
+            <input v-model="matDetailForm.name" type="text" class="field-input" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label">{{ t.procurement.matUnit }}</label>
+            <input v-model="matDetailForm.unit" type="text" class="field-input" />
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <div class="field-group">
+              <label class="field-label">{{ t.procurement.matQty }}</label>
+              <input v-model.number="matDetailForm.stock_qty" type="number" min="0" class="field-input" />
+            </div>
+            <div class="field-group">
+              <label class="field-label">{{ t.procurement.matMin }}</label>
+              <input v-model.number="matDetailForm.min_qty" type="number" min="0" class="field-input" />
+            </div>
+          </div>
+          <button type="submit" class="btn-primary" :disabled="savingMat">{{ t.procurement.saveChanges }}</button>
+        </form>
+      </div>
     </div>
 
     <!-- Create Purchase Request Modal -->

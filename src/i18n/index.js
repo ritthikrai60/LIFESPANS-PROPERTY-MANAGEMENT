@@ -195,7 +195,9 @@ const MESSAGES = {
       approveBtn: 'อนุมัติงบ', buyBtn: 'สั่งซื้อ', receiveBtn: 'รับสินค้า',
       createTitle: 'สร้างใบขอซื้อใหม่', deptLabel: 'แผนก', costLabel: 'หมวดค่าใช้จ่าย', supplierLabel: 'คู่ค้า / ร้านค้า',
       justLabel: 'รายการที่ขอซื้อ / เหตุผล *', submitBtn: 'ส่งใบขอซื้อ',
-      matName: 'ชื่อวัสดุ / อะไหล่ *', matUnit: 'หน่วยนับ', matQty: 'จำนวนเริ่มต้น', matMin: 'จุดเตือนสต็อกต่ำ'
+      matName: 'ชื่อวัสดุ / อะไหล่ *', matUnit: 'หน่วยนับ', matQty: 'จำนวนเริ่มต้น', matMin: 'จุดเตือนสต็อกต่ำ',
+      detailTitle: 'รายละเอียดใบขอซื้อ', budgetLabel: 'งบประมาณที่อนุมัติ', requestedAt: 'วันที่ขอ',
+      receivedAt: 'วันที่รับของ', cancelBtn: 'ยกเลิกใบขอซื้อ', editMatTitle: 'แก้ไขข้อมูลวัสดุ', saveChanges: 'บันทึกการแก้ไข'
     },
     users: {
       tabStaff: 'บุคลากร', tabAccounts: 'บัญชีผู้ใช้ & RBAC', tabDepts: 'แผนก', tabObjects: 'อาคาร/วิลล่า',
@@ -379,7 +381,9 @@ const MESSAGES = {
       approveBtn: 'Approve Budget', buyBtn: 'Order', receiveBtn: 'Receive Goods',
       createTitle: 'New Purchase Request', deptLabel: 'Department', costLabel: 'Cost Item', supplierLabel: 'Supplier',
       justLabel: 'Items / Justification *', submitBtn: 'Submit Request',
-      matName: 'Material Name *', matUnit: 'Unit', matQty: 'Initial Qty', matMin: 'Min Stock Alert'
+      matName: 'Material Name *', matUnit: 'Unit', matQty: 'Initial Qty', matMin: 'Min Stock Alert',
+      detailTitle: 'Purchase Request', budgetLabel: 'Approved Budget', requestedAt: 'Requested',
+      receivedAt: 'Received', cancelBtn: 'Cancel Request', editMatTitle: 'Edit Material', saveChanges: 'Save Changes'
     },
     users: {
       tabStaff: 'Staff', tabAccounts: 'Accounts & RBAC', tabDepts: 'Departments', tabObjects: 'Buildings / Villas',
@@ -563,7 +567,9 @@ const MESSAGES = {
       approveBtn: 'Согласовать', buyBtn: 'Заказать', receiveBtn: 'Принять товар',
       createTitle: 'Новая заявка на закупку', deptLabel: 'Подразделение', costLabel: 'Статья затрат', supplierLabel: 'Поставщик',
       justLabel: 'Список / Обоснование *', submitBtn: 'Отправить заявку',
-      matName: 'Название материала *', matUnit: 'Ед. изм.', matQty: 'Нач. остаток', matMin: 'Мин. порог'
+      matName: 'Название материала *', matUnit: 'Ед. изм.', matQty: 'Нач. остаток', matMin: 'Мин. порог',
+      detailTitle: 'Детали заявки', budgetLabel: 'Утверждённый бюджет', requestedAt: 'Создано',
+      receivedAt: 'Принято', cancelBtn: 'Отменить заявку', editMatTitle: 'Редактировать материал', saveChanges: 'Сохранить изменения'
     },
     users: {
       tabStaff: 'Сотрудники', tabAccounts: 'Учётные записи и права', tabDepts: 'Отделы', tabObjects: 'Объекты',
