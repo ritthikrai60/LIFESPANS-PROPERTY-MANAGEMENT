@@ -1,8 +1,9 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { CheckSquare, ClipboardList, QrCode, X } from 'lucide-vue-next'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { CheckSquare, ClipboardList, QrCode, Camera, X } from 'lucide-vue-next'
 import { apiRequest } from '../api/client.js'
 import { t, currentLang, pickI18n, translateStatus, statusBadgeClass } from '../i18n/index.js'
+import { decodeQrFromVideo, decodeQrFromFile, getCameraErrorMessage } from '../utils/qrDecode.js'
 
 const tab = ref('plans')
 const zoneFilter = ref('')
@@ -14,6 +15,91 @@ const busy = ref(false)
 // Equipment QR Lookup
 const unitLookupCode = ref('')
 const unitModal = ref({ open: false, loading: false, error: '', unit: null, plans: [], journal: [] })
+
+// Equipment QR Scanner (jsQR + Photo fallback)
+const showEquipScanner = ref(false)
+const equipCameraError = ref('')
+const equipVideoRef = ref(null)
+let equipStream = null
+let equipRaf = null
+let equipTimer = null
+let equipCanvas = null
+
+async function openEquipScanner() {
+  equipCameraError.value = ''
+  showEquipScanner.value = true
+  if (!navigator.mediaDevices?.getUserMedia) {
+    equipCameraError.value = getCameraErrorMessage(new Error('NoMediaDevices'), t.value)
+    return
+  }
+  try {
+    equipStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+    setTimeout(() => {
+      if (equipVideoRef.value) {
+        equipVideoRef.value.srcObject = equipStream
+        equipVideoRef.value.play().catch(() => {})
+        startEquipScanLoop()
+      }
+    }, 100)
+  } catch (err) {
+    equipCameraError.value = getCameraErrorMessage(err, t.value)
+  }
+}
+
+function startEquipScanLoop() {
+  const hasNative = 'BarcodeDetector' in window
+  const detector = hasNative ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null
+  if (!equipCanvas) equipCanvas = document.createElement('canvas')
+
+  const tick = async () => {
+    if (!showEquipScanner.value || !equipVideoRef.value) return
+    try {
+      let decoded = null
+      if (detector) {
+        const codes = await detector.detect(equipVideoRef.value)
+        if (codes && codes.length > 0) decoded = String(codes[0].rawValue || '').trim()
+      }
+      if (!decoded) decoded = decodeQrFromVideo(equipVideoRef.value, equipCanvas)
+      if (decoded) {
+        closeEquipScanner()
+        unitLookupCode.value = decoded
+        openUnitLookup(decoded)
+        return
+      }
+    } catch {}
+    equipTimer = setTimeout(() => {
+      if (showEquipScanner.value) equipRaf = requestAnimationFrame(tick)
+    }, 180)
+  }
+  equipRaf = requestAnimationFrame(tick)
+}
+
+async function handleEquipQrPhoto(evt) {
+  const file = evt.target.files?.[0]
+  evt.target.value = ''
+  if (!file) return
+  equipCameraError.value = ''
+  const decoded = await decodeQrFromFile(file)
+  if (decoded) {
+    closeEquipScanner()
+    unitLookupCode.value = decoded
+    openUnitLookup(decoded)
+  } else {
+    equipCameraError.value = t.value.qrNotFoundInPhoto
+  }
+}
+
+function closeEquipScanner() {
+  showEquipScanner.value = false
+  if (equipTimer) { clearTimeout(equipTimer); equipTimer = null }
+  if (equipRaf) { cancelAnimationFrame(equipRaf); equipRaf = null }
+  if (equipStream) {
+    equipStream.getTracks().forEach((tr) => tr.stop())
+    equipStream = null
+  }
+}
+
+onUnmounted(closeEquipScanner)
 
 const data = ref({
   stats: { units: 0, plans_total: 0, overdue: 0, open_orders: 0 },
@@ -170,6 +256,9 @@ async function closeWorkOrder(id) {
         :placeholder="t.ppr.qrLookupPh"
         @keyup.enter="openUnitLookup(unitLookupCode)"
       />
+      <button type="button" class="btn-primary" style="width: auto; background: var(--energy-rose)" @click="openEquipScanner">
+        <Camera :size="15" /> {{ t.scanQrNow }}
+      </button>
       <button type="button" class="btn-primary" style="width: auto" @click="openUnitLookup(unitLookupCode)">
         <QrCode :size="15" /> {{ t.ppr.qrLookupBtn }}
       </button>
@@ -350,6 +439,30 @@ async function closeWorkOrder(id) {
       <button type="button" class="btn-primary" :disabled="busy" @click="batchComplete">
         <CheckSquare :size="16" /> {{ t.ppr.batchComplete }} ({{ selectedIds.length }})
       </button>
+    </div>
+
+    <!-- Equipment QR Scanner Modal -->
+    <div v-if="showEquipScanner" class="modal-backdrop" @click.self="closeEquipScanner">
+      <div class="modal-card" style="text-align: center">
+        <div class="modal-head">
+          <h3>{{ t.ppr.qrLookupBtn }}</h3>
+          <button type="button" class="btn-secondary" @click="closeEquipScanner"><X :size="16" /></button>
+        </div>
+        <div class="qr-scanner-box">
+          <video ref="equipVideoRef" playsinline muted></video>
+          <div class="qr-scanner-reticle"></div>
+        </div>
+        <p v-if="equipCameraError" style="font-size: 13px; color: #b45309; margin-bottom: 12px">{{ equipCameraError }}</p>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <label class="btn-primary" style="cursor: pointer; justify-content: center; background: var(--energy-rose)">
+            <Camera :size="16" /> {{ t.qrScanPhotoBtn }}
+            <input type="file" accept="image/*" capture="environment" style="display: none" @change="handleEquipQrPhoto" />
+          </label>
+          <button type="button" class="btn-secondary" style="width: 100%; justify-content: center" @click="closeEquipScanner">
+            {{ t.close }}
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Equipment QR Lookup Modal -->

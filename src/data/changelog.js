@@ -1,6 +1,6 @@
 export const APP_INFO = {
   name: 'Veda Ops Platform',
-  version: 'v0.5.2',
+  version: 'v0.5.3',
   releaseDate: '2026-12-21',
   stack: 'Vue 3 · Vite · Node.js · PostgreSQL 16 · Offline PWA',
   repoUrl: 'https://github.com/ritthikrai60/LIFESPANS-PROPERTY-MANAGEMENT'
@@ -8,9 +8,39 @@ export const APP_INFO = {
 
 export const CHANGELOG = [
   {
-    version: 'v0.5.2',
+    version: 'v0.5.3',
     date: '2026-12-21',
     tag: 'Latest',
+    title: {
+      th: 'ตัวสแกน QR แบบ Universal (jsQR) + ถ่ายรูปสแกนได้ทุกเบราว์เซอร์',
+      en: 'Universal Cross-Browser QR Scanner (jsQR) & Photo-QR Fallback',
+      ru: 'Универсальный QR-сканер (jsQR) и сканирование по фото'
+    },
+    highlights: {
+      th: [
+        'เพิ่มตัวถอดรหัส QR ด้วย JavaScript (jsQR) สแกนสดได้บน Windows Chrome/Edge, Firefox, iOS Safari และ Android',
+        'เพิ่มปุ่ม "ถ่ายรูปป้าย QR / เลือกรูป" ใช้ได้แม้เปิดผ่าน HTTP วงแลนที่กล้องสดถูกบล็อก',
+        'เพิ่มปุ่มสแกน QR สำหรับค้นหาประวัติอุปกรณ์ในหน้า PPR / TOiR',
+        'แยกข้อความแจ้งเตือนสิทธิ์กล้อง / HTTPS / ไม่พบกล้อง ให้ชัดเจน'
+      ],
+      en: [
+        'Added jsQR fallback decoder for live camera scanning on Windows Chrome/Edge, Firefox, iOS Safari, and Android',
+        'Added "Snap / Upload QR Photo" fallback usable even over LAN HTTP without live camera access',
+        'Added QR scanner button to Equipment Lookup in PPR / TOiR',
+        'Added clear localized camera error messages (HTTPS required, permission denied, no camera)'
+      ],
+      ru: [
+        'Добавлен декодер jsQR для живого сканирования в Chrome/Edge, Firefox, iOS Safari и Android',
+        'Добавлена кнопка «Снять / загрузить фото QR» для работы даже по HTTP в локальной сети',
+        'Добавлен сканер QR для поиска оборудования в разделе ППР / ТОиР',
+        'Уточнены сообщения об ошибках камеры (нужен HTTPS, нет доступа, камера не найдена)'
+      ]
+    }
+  },
+  {
+    version: 'v0.5.2',
+    date: '2026-12-21',
+    tag: 'Release',
     title: {
       th: 'RBAC Hardening, กำหนดสิทธิ์ทั้งแผนก & บังคับเปลี่ยนรหัสผ่าน',
       en: 'RBAC Hardening, Bulk Role Assign & Forced Password Change',

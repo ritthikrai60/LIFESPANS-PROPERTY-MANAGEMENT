@@ -7,6 +7,7 @@ import { authState } from '../stores/auth.js'
 import { pickI18n, t, currentLang } from '../i18n/index.js'
 import { processPhotoWithWatermark } from '../utils/watermark.js'
 import { enqueueAction, isOnline } from '../utils/offlineQueue.js'
+import { decodeQrFromVideo, decodeQrFromFile, getCameraErrorMessage } from '../utils/qrDecode.js'
 
 const props = defineProps({ qrTrigger: { type: Number, default: 0 } })
 
@@ -20,10 +21,16 @@ const cameraError = ref('')
 const videoRef = ref(null)
 let cameraStream = null
 let scanRaf = null
+let scanTimer = null
+let offscreenCanvas = null
 
 async function openCameraScanner() {
   cameraError.value = ''
   showCameraModal.value = true
+  if (!navigator.mediaDevices?.getUserMedia) {
+    cameraError.value = getCameraErrorMessage(new Error('NoMediaDevices'), t.value)
+    return
+  }
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'environment' }
@@ -35,35 +42,57 @@ async function openCameraScanner() {
         startBarcodeLoop()
       }
     }, 100)
-  } catch {
-    cameraError.value = t.value.cameraNotSupported
+  } catch (err) {
+    cameraError.value = getCameraErrorMessage(err, t.value)
   }
 }
 
 function startBarcodeLoop() {
-  if (!('BarcodeDetector' in window)) {
-    cameraError.value = t.value.cameraNotSupported
-    return
-  }
-  const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
-  const loop = async () => {
+  const hasNative = 'BarcodeDetector' in window
+  const detector = hasNative ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null
+  if (!offscreenCanvas) offscreenCanvas = document.createElement('canvas')
+
+  const tick = async () => {
     if (!showCameraModal.value || !videoRef.value) return
     try {
-      const codes = await detector.detect(videoRef.value)
-      if (codes && codes.length > 0) {
-        const val = codes[0].rawValue
+      let decoded = null
+      if (detector) {
+        const codes = await detector.detect(videoRef.value)
+        if (codes && codes.length > 0) decoded = String(codes[0].rawValue || '').trim()
+      }
+      if (!decoded) {
+        decoded = decodeQrFromVideo(videoRef.value, offscreenCanvas)
+      }
+      if (decoded) {
         closeCameraScanner()
-        openRoom(val)
+        openRoom(decoded)
         return
       }
     } catch {}
-    scanRaf = requestAnimationFrame(loop)
+    scanTimer = setTimeout(() => {
+      if (showCameraModal.value) scanRaf = requestAnimationFrame(tick)
+    }, 180)
   }
-  scanRaf = requestAnimationFrame(loop)
+  scanRaf = requestAnimationFrame(tick)
+}
+
+async function handleQrPhotoFile(evt) {
+  const file = evt.target.files?.[0]
+  evt.target.value = ''
+  if (!file) return
+  cameraError.value = ''
+  const decoded = await decodeQrFromFile(file)
+  if (decoded) {
+    closeCameraScanner()
+    openRoom(decoded)
+  } else {
+    cameraError.value = t.value.qrNotFoundInPhoto
+  }
 }
 
 function closeCameraScanner() {
   showCameraModal.value = false
+  if (scanTimer) { clearTimeout(scanTimer); scanTimer = null }
   if (scanRaf) { cancelAnimationFrame(scanRaf); scanRaf = null }
   if (cameraStream) {
     cameraStream.getTracks().forEach((tr) => tr.stop())
@@ -1288,9 +1317,15 @@ async function deleteItem(it) {
           <div class="qr-scanner-reticle"></div>
         </div>
         <p v-if="cameraError" style="font-size: 13px; color: #b45309; margin-bottom: 12px">{{ cameraError }}</p>
-        <button type="button" class="btn-secondary" style="width: 100%; justify-content: center" @click="closeCameraScanner">
-          {{ t.close }}
-        </button>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <label class="btn-primary" style="cursor: pointer; justify-content: center; background: var(--energy-rose)">
+            <Camera :size="16" /> {{ t.qrScanPhotoBtn }}
+            <input type="file" accept="image/*" capture="environment" style="display: none" @change="handleQrPhotoFile" />
+          </label>
+          <button type="button" class="btn-secondary" style="width: 100%; justify-content: center" @click="closeCameraScanner">
+            {{ t.close }}
+          </button>
+        </div>
       </div>
     </div>
 
