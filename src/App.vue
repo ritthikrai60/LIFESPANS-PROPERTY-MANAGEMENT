@@ -16,7 +16,8 @@ import {
   Menu,
   Download,
   History,
-  Info
+  Info,
+  BarChart3
 } from 'lucide-vue-next'
 import { t, currentLang, setLang } from './i18n/index.js'
 import { APP_INFO, CHANGELOG } from './data/changelog.js'
@@ -31,6 +32,7 @@ import UsersView from './views/UsersView.vue'
 import PprView from './views/PprView.vue'
 import ChecklistsView from './views/ChecklistsView.vue'
 import ProcurementView from './views/ProcurementView.vue'
+import ReportsView from './views/ReportsView.vue'
 
 const activeView = ref('home')
 const procurementPrefill = ref('')
@@ -130,8 +132,21 @@ const alertSettings = ref({
   telegramChatId: '',
   lineEnabled: false,
   lineNotifyToken: '',
-  whatsappWebhookUrl: ''
+  whatsappWebhookUrl: '',
+  digestEnabled: false,
+  digestHour: 19
 })
+const digestStatusMsg = ref('')
+
+async function sendDigestFromSettings() {
+  digestStatusMsg.value = ''
+  try {
+    const res = await apiRequest('/api/alerts/digest', { method: 'POST', body: {} })
+    digestStatusMsg.value = `${res.title}\n${res.message}`
+  } catch (err) {
+    digestStatusMsg.value = err.message
+  }
+}
 
 let sseSource = null
 
@@ -193,7 +208,8 @@ const navItems = computed(() => {
     { id: 'users', icon: Users, label: t.value.modules.users.title, role: 'users' },
     { id: 'ppr', icon: Wrench, label: t.value.modules.ppr.title, role: 'ppr' },
     { id: 'inspections', icon: QrCode, label: t.value.modules.inspections.title, role: 'inspections' },
-    { id: 'procurement', icon: ShoppingCart, label: t.value.modules.procurement.title, role: 'procurement' }
+    { id: 'procurement', icon: ShoppingCart, label: t.value.modules.procurement.title, role: 'procurement' },
+    { id: 'reports', icon: BarChart3, label: t.value.modules.reports.title, role: 'admin' }
   ]
   return all.filter((item) => !item.role || hasRole(item.role))
 })
@@ -374,6 +390,7 @@ function openProcurementWithContext(text) {
         <PprView v-else-if="activeView === 'ppr'" />
         <ChecklistsView v-else-if="activeView === 'inspections'" :qr-trigger="qrScanTrigger" />
         <ProcurementView v-else-if="activeView === 'procurement'" :prefill-justification="procurementPrefill" />
+        <ReportsView v-else-if="activeView === 'reports'" />
       </main>
     </div>
 
@@ -409,6 +426,9 @@ function openProcurementWithContext(text) {
           <button type="button" class="btn-secondary" @click="showMoreSheet = false"><X :size="16" /></button>
         </div>
         <div style="display: flex; flex-direction: column; gap: 10px">
+          <button v-if="hasRole('admin')" type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px" @click="activeView = 'reports'; showMoreSheet = false">
+            <BarChart3 :size="18" /> {{ t.modules.reports.title }}
+          </button>
           <button v-if="hasRole('procurement')" type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px" @click="activeView = 'procurement'; showMoreSheet = false">
             <ShoppingCart :size="18" /> {{ t.modules.procurement.title }}
           </button>
@@ -544,8 +564,23 @@ function openProcurementWithContext(text) {
               <label class="field-label">LINE Token</label>
               <input v-model="alertSettings.lineNotifyToken" type="text" class="field-input" />
             </div>
-            <div style="display: flex; gap: 8px; margin-top: 8px">
+            <div style="border-top: 1px solid #e2e8f0; padding-top: 10px; margin-top: 10px">
+              <div class="field-group">
+                <label><input v-model="alertSettings.digestEnabled" type="checkbox" /> {{ t.settings.digestEnabled }}</label>
+              </div>
+              <div class="field-group">
+                <label class="field-label">{{ t.settings.digestHour }}</label>
+                <select v-model.number="alertSettings.digestHour" class="field-input">
+                  <option v-for="h in [7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22]" :key="h" :value="h">
+                    {{ String(h).padStart(2, '0') }}:00
+                  </option>
+                </select>
+              </div>
+              <div v-if="digestStatusMsg" class="warning-banner" style="background: #dcfce7; color: #166534; white-space: pre-line; margin-bottom: 10px">{{ digestStatusMsg }}</div>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px">
               <button type="button" class="btn-secondary" @click="sendTestAlert">{{ t.testAlert }}</button>
+              <button type="button" class="btn-secondary" @click="sendDigestFromSettings">{{ t.settings.sendDigestNow }}</button>
               <button type="button" class="btn-primary" @click="saveAlertSettings">{{ t.save }}</button>
             </div>
           </div>

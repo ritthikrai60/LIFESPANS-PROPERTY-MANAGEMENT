@@ -1,6 +1,6 @@
 export const APP_INFO = {
   name: 'Veda Ops Platform',
-  version: 'v0.5.6',
+  version: 'v0.6.0',
   releaseDate: '2026-12-21',
   stack: 'Vue 3 · Vite · Node.js · PostgreSQL 16 · Offline PWA',
   repoUrl: 'https://github.com/ritthikrai60/LIFESPANS-PROPERTY-MANAGEMENT'
@@ -8,9 +8,39 @@ export const APP_INFO = {
 
 export const CHANGELOG = [
   {
-    version: 'v0.5.6',
+    version: 'v0.6.0',
     date: '2026-12-21',
     tag: 'Latest',
+    title: {
+      th: 'Go-Live Ready: Auto-Slot, Bulk Template, รายงานผู้บริหาร & Daily Digest',
+      en: 'Go-Live Ready: Auto-Slot, Bulk Template, Executive Analytics & Daily Digest',
+      ru: 'Go-Live Ready: авто-слот, массовые шаблоны, аналитика и ежедневная сводка'
+    },
+    highlights: {
+      th: [
+        'Auto-Select Time Slot: เปิดสแกนห้องแล้วเลือกรอบเวลาตามนาฬิกาปัจจุบันให้อัตโนมัติ (⏰)',
+        'Bulk Assign Template: กรองเฉพาะห้องที่ยังไม่ผูกเทมเพลต (82 ห้อง) แล้วผูกพร้อมกันได้ในคลิกเดียว',
+        'หน้า "รายงานผู้บริหาร" (Executive Reports): กราฟแนวโน้ม 7/30 วัน, MTTR ช่าง, ความครอบคลุมรายชั้น, แยก PPR วิกฤต และปุ่มพิมพ์ PDF',
+        'Daily Executive Digest: ส่งสรุปผลงานรายวัน 5 บรรทัดเข้า Telegram/LINE อัตโนมัติตามเวลาที่ตั้งไว้'
+      ],
+      en: [
+        'Auto-Select Time Slot: automatically highlights and selects the active time slot when opening a room checklist',
+        'Bulk Assign Template: filter unassigned rooms and assign a checklist template to multiple rooms in one click',
+        'Executive Reports view: 7/30-day trend charts, technician MTTR, floor coverage, critical PPR separation, and Print/PDF',
+        'Daily Executive Digest: scheduled 5-line summary sent to Telegram/LINE and on-demand button'
+      ],
+      ru: [
+        'Автоматический выбор временного слота по текущему времени при открытии помещения',
+        'Массовое назначение шаблона чек-листа сразу нескольким помещениям',
+        'Отчёты руководителя: тренды 7/30 дней, MTTR инженеров, покрытие по этажам, критичный ППР и печать PDF',
+        'Ежедневная сводка руководителя (Telegram/LINE) по расписанию и по кнопке'
+      ]
+    }
+  },
+  {
+    version: 'v0.5.6',
+    date: '2026-12-21',
+    tag: 'Release',
     title: {
       th: 'CRUD หมวดค่าใช้จ่าย (Cost Items) & คู่ค้า/ร้านค้า (Suppliers)',
       en: 'Full CRUD for Cost Items & Suppliers in Procurement',

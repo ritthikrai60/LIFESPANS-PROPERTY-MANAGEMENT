@@ -9,7 +9,9 @@ const DEFAULT_ALERT_SETTINGS = {
   lineNotifyToken: '',
   whatsappWebhookUrl: '',
   slaWarningHours: 2,
-  slaEscalationHours: 24
+  slaEscalationHours: 24,
+  digestEnabled: false,
+  digestHour: 19
 }
 
 export async function getAlertSettings() {
@@ -143,6 +145,79 @@ export async function runSlaCheck(broadcastFn = null) {
   }
 }
 
+export async function buildExecutiveDigest() {
+  const [tRes, iRes, pprRes, procRes] = await Promise.all([
+    query(`
+      SELECT
+        COUNT(*) FILTER (WHERE created_at::date = CURRENT_DATE)::int AS opened_today,
+        COUNT(*) FILTER (WHERE status IN ('closed', 'done', 'completed') AND COALESCE(finished_at, updated_at)::date = CURRENT_DATE)::int AS closed_today,
+        COUNT(*) FILTER (WHERE status NOT IN ('closed', 'done', 'completed', 'cancelled') AND due_at IS NOT NULL AND due_at < NOW())::int AS overdue_sla
+      FROM tickets
+    `),
+    query(`
+      SELECT
+        COUNT(*)::int AS rounds_today,
+        COALESCE(ROUND(AVG(CASE WHEN total_items > 0 THEN (done_items::numeric / total_items) * 100 ELSE 100 END)), 0)::int AS avg_pct
+      FROM inspection_rounds
+      WHERE inspected_at::date = CURRENT_DATE
+    `),
+    query(`
+      SELECT
+        COUNT(*) FILTER (WHERE p.next_plan_date IS NOT NULL AND p.next_plan_date < CURRENT_DATE AND p.status != 'done' AND COALESCE(pr.is_critical, FALSE) = TRUE)::int AS critical_overdue
+      FROM maintenance_plans p
+      LEFT JOIN maintenance_procedures pr ON pr.external_code = p.procedure_code
+    `),
+    query(`
+      SELECT COUNT(*) FILTER (WHERE status NOT IN ('closed', 'received', 'completed', 'cancelled'))::int AS active_proc
+      FROM procurement_requests
+    `)
+  ])
+
+  const t = tRes.rows[0] || { opened_today: 0, closed_today: 0, overdue_sla: 0 }
+  const i = iRes.rows[0] || { rounds_today: 0, avg_pct: 0 }
+  const criticalOverdue = pprRes.rows[0]?.critical_overdue || 0
+  const activeProc = procRes.rows[0]?.active_proc || 0
+  const todayStr = new Date().toISOString().slice(0, 10)
+
+  const title = `📊 สรุปผู้บริหารประจำวัน (${todayStr})`
+  const message = [
+    `• เช็คลิสต์วันนี้: ${i.rounds_today} รอบ (เฉลี่ย ${i.avg_pct}%)`,
+    `• แจ้งซ่อมวันนี้: เปิดใหม่ ${t.opened_today} | ปิดแล้ว ${t.closed_today}`,
+    `• เกินกำหนด SLA: ${t.overdue_sla} ใบงาน`,
+    `• PPR วิกฤตเกินกำหนด: ${criticalOverdue} รายการ`,
+    `• ใบขอซื้อรอดำเนินการ: ${activeProc} รายการ`
+  ].join('\n')
+  return { title, message }
+}
+
+export async function runDailyDigestCheck(broadcastFn = null) {
+  try {
+    const cfg = await getAlertSettings()
+    if (!cfg.digestEnabled) return { skipped: true }
+    const now = new Date()
+    const targetHour = Number(cfg.digestHour ?? 19)
+    if (now.getHours() < targetHour) return { skipped: true }
+    const todayStr = now.toISOString().slice(0, 10)
+    const lastRes = await query("SELECT value_json FROM alert_settings WHERE key = 'lastDigestDate'")
+    if (lastRes.rows[0]?.value_json?.date === todayStr) return { skipped: true }
+
+    const { title, message } = await buildExecutiveDigest()
+    await notifyRoleUsers(['admin'], { title, body: message, category: 'digest' }, broadcastFn)
+    await dispatchExternalAlert({ channel: 'TELEGRAM', title, message })
+    await dispatchExternalAlert({ channel: 'LINE', title, message })
+    await query(
+      `INSERT INTO alert_settings (key, value_json, updated_at)
+       VALUES ('lastDigestDate', $1::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = NOW()`,
+      [JSON.stringify({ date: todayStr })]
+    )
+    return { ok: true, title, message }
+  } catch (err) {
+    console.warn('[Digest Monitor] skipped:', err.message)
+    return { ok: false, error: err.message }
+  }
+}
+
 export async function handleAlertRoutes(req, res, pathname, { readJsonBody, sendJson, broadcastSseEvent }) {
   if (req.method === 'GET' && pathname === '/api/notifications') {
     const user = await requireAuth(req, res)
@@ -218,6 +293,19 @@ export async function handleAlertRoutes(req, res, pathname, { readJsonBody, send
     await dispatchExternalAlert({ channel: 'TELEGRAM', title, message })
     await dispatchExternalAlert({ channel: 'LINE', title, message })
     return sendJson(res, 200, { ok: true })
+  }
+
+  if (req.method === 'POST' && pathname === '/api/alerts/digest') {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    if (!requireRole(user, ['admin'])) {
+      return sendJson(res, 403, { error: 'Admin role required' })
+    }
+    const { title, message } = await buildExecutiveDigest()
+    await notifyRoleUsers(['admin'], { title, body: message, category: 'digest' }, broadcastSseEvent)
+    await dispatchExternalAlert({ channel: 'TELEGRAM', title, message })
+    await dispatchExternalAlert({ channel: 'LINE', title, message })
+    return sendJson(res, 200, { ok: true, title, message })
   }
 
   return false

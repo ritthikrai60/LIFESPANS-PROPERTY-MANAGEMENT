@@ -152,6 +152,23 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   }
 
   // ==================== ROOMS CRUD ====================
+  if (req.method === 'POST' && pathname === '/api/checklists/rooms/bulk-template') {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
+
+    const body = await readJsonBody(req)
+    const roomIds = Array.isArray(body.room_ids) ? body.room_ids.map(Number).filter(Boolean) : []
+    const templateCode = String(body.template_code || '').trim()
+    if (!roomIds.length) return sendJson(res, 400, { error: 'room_ids array is required' })
+
+    const upd = await query(
+      'UPDATE checklist_rooms SET template_code = $1 WHERE id = ANY($2::int[])',
+      [templateCode, roomIds]
+    )
+    return sendJson(res, 200, { ok: true, updatedCount: upd.rowCount || 0 })
+  }
+
   if (req.method === 'POST' && pathname === '/api/checklists/rooms') {
     const user = await requireAuth(req, res)
     if (!user) return true

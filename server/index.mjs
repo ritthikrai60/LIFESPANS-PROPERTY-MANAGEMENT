@@ -8,7 +8,7 @@ import { authenticateRequest } from './auth.mjs'
 import { handleAuthRoutes } from './routes/auth.mjs'
 import { handleDashboardRoutes } from './routes/dashboard.mjs'
 import { handleUploadRoutes, serveUpload, UPLOAD_DIR } from './upload.mjs'
-import { handleAlertRoutes, runSlaCheck } from './alerts.mjs'
+import { handleAlertRoutes, runSlaCheck, runDailyDigestCheck } from './alerts.mjs'
 import { handleTicketRoutes } from './routes/tickets.mjs'
 import { handleUserRoutes } from './routes/users.mjs'
 import { handlePprRoutes } from './routes/ppr.mjs'
@@ -232,6 +232,7 @@ const server = http.createServer(async (req, res) => {
 
 const slaTimer = setInterval(() => {
   runSlaCheck(broadcastSseEvent)
+  runDailyDigestCheck(broadcastSseEvent)
 }, 15 * 60_000)
 slaTimer.unref()
 

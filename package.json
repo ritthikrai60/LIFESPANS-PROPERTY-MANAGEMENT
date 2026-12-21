@@ -1,6 +1,6 @@
 {
   "name": "veda-ops-platform",
-  "version": "0.5.6",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "Standalone Facility Management, CMMS, QR Checklists, Requests, Procurement & Staff Operations Platform for Veda Siam",

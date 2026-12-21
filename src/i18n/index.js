@@ -105,7 +105,10 @@ const MESSAGES = {
       dbOffline: 'เชื่อมต่อฐานข้อมูลไม่ได้',
       repository: 'GitHub Repository',
       currentUser: 'ผู้ใช้งานปัจจุบัน',
-      activeRoles: 'สิทธิ์ที่ได้รับ'
+      activeRoles: 'สิทธิ์ที่ได้รับ',
+      digestEnabled: 'ส่งสรุปผู้บริหารประจำวันอัตโนมัติ (Daily Digest)',
+      digestHour: 'เวลาส่งสรุปประจำวัน',
+      sendDigestNow: 'ส่งสรุปตอนนี้'
     },
     testAlert: 'ส่งทดสอบแจ้งเตือน',
     save: 'บันทึก',
@@ -179,7 +182,8 @@ const MESSAGES = {
       regenQr: 'สร้าง QR ใหม่', addTemplate: 'เพิ่มเทมเพลต', photoRequired: 'บังคับถ่ายรูป',
       timeSlots: 'ช่วงเวลาส่งงาน', addSlot: 'เพิ่มช่วงเวลา', timeFrom: 'เริ่ม', timeTo: 'สิ้นสุด',
       cloneSlot: 'คัดลอกไปยังเทมเพลตอื่น', checklistItems: 'หัวข้อตรวจ', addItem: 'เพิ่มหัวข้อตรวจ',
-      allSlots: 'ทุกช่วงเวลา', sortOrder: 'ลำดับ', deleteConfirm: 'ยืนยันการลบรายการนี้?'
+      allSlots: 'ทุกช่วงเวลา', sortOrder: 'ลำดับ', deleteConfirm: 'ยืนยันการลบรายการนี้?',
+      unassignedOnly: 'เฉพาะห้องที่ยังไม่ผูกเทมเพลต', bulkAssignTpl: 'ผูกเทมเพลตให้ห้องที่เลือก'
     },
     ppr: {
       units: 'อุปกรณ์ทั้งหมด', plans: 'แผนบำรุงรักษา', overdue: 'เกินกำหนด (Overdue)', openOrders: 'ใบสั่งงานเปิดอยู่',
@@ -239,7 +243,16 @@ const MESSAGES = {
       users: { title: 'ผู้ใช้งานและโครงสร้าง', desc: 'รายชื่อพนักงาน แผนก ตำแหน่ง และสิทธิ์ RBAC' },
       ppr: { title: 'ซ่อมบำรุง (PPR / TOiR)', desc: 'อุปกรณ์ 416 ชิ้น แผนบำรุงรักษา และปิดงานเป็นชุด' },
       inspections: { title: 'เช็คลิสต์ & QR Heatmap', desc: 'สแกน QR ห้อง ผังอาคารสด ถ่ายรูปประทับเวลา' },
-      procurement: { title: 'การจัดซื้อและคลัง', desc: 'ใบขอซื้อ การรับสินค้า และสต็อกวัสดุ' }
+      procurement: { title: 'การจัดซื้อและคลัง', desc: 'ใบขอซื้อ การรับสินค้า และสต็อกวัสดุ' },
+      reports: { title: 'รายงานผู้บริหาร', desc: 'กราฟแนวโน้ม 7/30 วัน ประสิทธิภาพช่าง และ PDF' }
+    },
+    reports: {
+      days7: '7 วันล่าสุด', days30: '30 วันล่าสุด', printPdf: 'พิมพ์ / บันทึก PDF',
+      openOverdue: 'งานซ่อมเปิด / เกิน SLA', mttr: 'เวลาปิดงานเฉลี่ย (MTTR)', inspAvg: 'ความครบเช็คลิสต์เฉลี่ย',
+      criticalPpr: 'PPR วิกฤตเกินกำหนด', lowStock: 'วัสดุสต็อกต่ำ',
+      ticketTrend: 'แนวโน้มใบแจ้งซ่อม', inspTrend: 'แนวโน้มการตรวจเช็คลิสต์',
+      created: 'เปิดใหม่', closed: 'ปิดงานแล้ว', rounds: 'จำนวนรอบ', photoRate: 'แนบรูป', verifiedRate: 'ตรวจรับแล้ว',
+      floorCoverage: 'ความครอบคลุมการตรวจแยกตามชั้น', techPerf: 'ประสิทธิภาพทีมช่าง', topPprUnits: 'อุปกรณ์ PPR วิกฤต/ค้างมากสุด'
     },
     kpi: {
       openTickets: 'คำร้องเปิดอยู่',
@@ -292,7 +305,10 @@ const MESSAGES = {
       dbOffline: 'Database Unreachable',
       repository: 'GitHub Repository',
       currentUser: 'Current User',
-      activeRoles: 'Active Roles'
+      activeRoles: 'Active Roles',
+      digestEnabled: 'Enable Daily Executive Digest',
+      digestHour: 'Digest Send Hour',
+      sendDigestNow: 'Send Digest Now'
     },
     testAlert: 'Send Test Alert',
     save: 'Save',
@@ -366,7 +382,8 @@ const MESSAGES = {
       regenQr: 'Regenerate QR', addTemplate: 'Add Template', photoRequired: 'Photo required',
       timeSlots: 'Time Slots', addSlot: 'Add Slot', timeFrom: 'From', timeTo: 'To',
       cloneSlot: 'Clone to Template', checklistItems: 'Checklist Items', addItem: 'Add Item',
-      allSlots: 'All Slots', sortOrder: 'Order', deleteConfirm: 'Confirm delete this item?'
+      allSlots: 'All Slots', sortOrder: 'Order', deleteConfirm: 'Confirm delete this item?',
+      unassignedOnly: 'Unassigned template only', bulkAssignTpl: 'Assign Template to Selected'
     },
     ppr: {
       units: 'Equipment Units', plans: 'Maintenance Plans', overdue: 'Overdue', openOrders: 'Open Work Orders',
@@ -426,7 +443,16 @@ const MESSAGES = {
       users: { title: 'Users & Master Data', desc: 'Staff directory, departments, positions & RBAC' },
       ppr: { title: 'Equipment & PPR', desc: '416 assets, maintenance plans & batch complete' },
       inspections: { title: 'QR Checklists & Heatmap', desc: 'Room QR rounds, live heatmap & watermarked photos' },
-      procurement: { title: 'Procurement & Stock', desc: 'Purchase requests, receipts & warehouse stock' }
+      procurement: { title: 'Procurement & Stock', desc: 'Purchase requests, receipts & warehouse stock' },
+      reports: { title: 'Executive Reports', desc: '7/30-day trends, technician KPIs & printable PDF' }
+    },
+    reports: {
+      days7: 'Last 7 Days', days30: 'Last 30 Days', printPdf: 'Print / Save PDF',
+      openOverdue: 'Open / SLA Overdue', mttr: 'Avg Resolution (MTTR)', inspAvg: 'Inspection Avg %',
+      criticalPpr: 'Critical PPR Overdue', lowStock: 'Low Stock Items',
+      ticketTrend: 'Tickets Trend', inspTrend: 'Inspection Rounds Trend',
+      created: 'Created', closed: 'Closed', rounds: 'Rounds', photoRate: 'With Photo', verifiedRate: 'Verified',
+      floorCoverage: 'Floor Inspection Coverage', techPerf: 'Technician Performance', topPprUnits: 'Top Critical / Overdue PPR'
     },
     kpi: {
       openTickets: 'Open Requests',
@@ -479,7 +505,10 @@ const MESSAGES = {
       dbOffline: 'База данных недоступна',
       repository: 'GitHub репозиторий',
       currentUser: 'Текущий пользователь',
-      activeRoles: 'Активные роли'
+      activeRoles: 'Активные роли',
+      digestEnabled: 'Ежедневная сводка руководителя',
+      digestHour: 'Час отправки сводки',
+      sendDigestNow: 'Отправить сводку'
     },
     testAlert: 'Тестовое уведомление',
     save: 'Сохранить',
@@ -553,7 +582,8 @@ const MESSAGES = {
       regenQr: 'Новый QR', addTemplate: 'Добавить шаблон', photoRequired: 'Обязательное фото',
       timeSlots: 'Временные слоты', addSlot: 'Добавить слот', timeFrom: 'С', timeTo: 'До',
       cloneSlot: 'Копировать в шаблон', checklistItems: 'Пункты проверки', addItem: 'Добавить пункт',
-      allSlots: 'Все слоты', sortOrder: 'Порядок', deleteConfirm: 'Подтвердить удаление?'
+      allSlots: 'Все слоты', sortOrder: 'Порядок', deleteConfirm: 'Подтвердить удаление?',
+      unassignedOnly: 'Только без шаблона', bulkAssignTpl: 'Назначить шаблон выбранным'
     },
     ppr: {
       units: 'Оборудование', plans: 'Планы ТО', overdue: 'Просрочено', openOrders: 'Открытые наряды',
@@ -613,7 +643,16 @@ const MESSAGES = {
       users: { title: 'Управление пользователями', desc: 'Сотрудники, отделы, должности и права' },
       ppr: { title: 'ППР / ТОиР', desc: 'Оборудование, планы ТО и пакетное закрытие' },
       inspections: { title: 'Чек-листы и карта', desc: 'QR-обходы, тепловая карта и фотофиксация' },
-      procurement: { title: 'Закупки и склад', desc: 'Заявки на закупку, приёмка и остатки' }
+      procurement: { title: 'Закупки и склад', desc: 'Заявки на закупку, приёмка и остатки' },
+      reports: { title: 'Отчёты руководителя', desc: 'Тренды 7/30 дней, KPI инженеров и печать PDF' }
+    },
+    reports: {
+      days7: '7 дней', days30: '30 дней', printPdf: 'Печать / PDF',
+      openOverdue: 'Открытые / просрочено SLA', mttr: 'Среднее время (MTTR)', inspAvg: 'Средний % обходов',
+      criticalPpr: 'Критичный ППР', lowStock: 'Малый остаток',
+      ticketTrend: 'Динамика заявок', inspTrend: 'Динамика обходов',
+      created: 'Создано', closed: 'Закрыто', rounds: 'Обходов', photoRate: 'С фото', verifiedRate: 'Проверено',
+      floorCoverage: 'Покрытие по этажам', techPerf: 'Эффективность инженеров', topPprUnits: 'Топ просроченного ППР'
     },
     kpi: {
       openTickets: 'Открытые заявки',

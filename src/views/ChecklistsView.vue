@@ -122,6 +122,7 @@ const roomTemplate = ref(null)
 const roomSlots = ref([])
 const roomItems = ref([])
 const selectedSlotCode = ref('')
+const autoMatchedSlotCode = ref('')
 const checkedCodes = ref([])
 const photos = ref([])
 const notes = ref('')
@@ -152,6 +153,9 @@ const selectedTemplateCode = ref('')
 const selectedSetupSlotCode = ref('')
 const setupRoomFloor = ref('')
 const setupRoomSearch = ref('')
+const setupRoomUnassignedOnly = ref(false)
+const selectedSetupRoomIds = ref([])
+const bulkTemplateCode = ref('')
 
 // Floor modal
 const floorModal = ref({ open: false, id: null, name_th: '', name_en: '', name_ru: '', sort_order: 0 })
@@ -207,14 +211,49 @@ const filteredRooms = computed(() => {
   })
 })
 
+const unassignedRoomCount = computed(() =>
+  (boot.value.rooms || []).filter((r) => !r.template_code).length
+)
+
 const setupFilteredRooms = computed(() => {
   const q = setupRoomSearch.value.trim().toLowerCase()
   return (boot.value.rooms || []).filter((r) => {
     if (setupRoomFloor.value && r.floor_code !== setupRoomFloor.value) return false
+    if (setupRoomUnassignedOnly.value && r.template_code) return false
     if (!q) return true
     return `${r.room_number} ${r.name} ${pickI18n(r.name_i18n, '')} ${r.qr_token || ''}`.toLowerCase().includes(q)
   })
 })
+
+function toggleSetupRoom(id) {
+  const set = new Set(selectedSetupRoomIds.value)
+  if (set.has(id)) set.delete(id)
+  else set.add(id)
+  selectedSetupRoomIds.value = [...set]
+}
+
+function toggleAllSetupRooms(evt) {
+  if (evt.target.checked) {
+    selectedSetupRoomIds.value = setupFilteredRooms.value.slice(0, 150).map((r) => r.id)
+  } else {
+    selectedSetupRoomIds.value = []
+  }
+}
+
+async function applyBulkTemplate() {
+  if (!selectedSetupRoomIds.value.length || !bulkTemplateCode.value) return
+  try {
+    const res = await apiRequest('/api/checklists/rooms/bulk-template', {
+      method: 'POST',
+      body: { room_ids: selectedSetupRoomIds.value, template_code: bulkTemplateCode.value }
+    })
+    selectedSetupRoomIds.value = []
+    await loadBootstrap()
+    flashSetup(`✅ Assigned template to ${res.updatedCount} rooms`)
+  } catch (err) {
+    flashSetup(err.message || 'Bulk assign failed', true)
+  }
+}
 
 const floorRoomCounts = computed(() => {
   const map = new Map()
@@ -286,6 +325,40 @@ const activeSlotItems = computed(() => {
   return filtered.length ? filtered : roomItems.value
 })
 
+function parseTimeToMinutes(hhmm) {
+  const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})/)
+  if (!m) return null
+  return Number(m[1]) * 60 + Number(m[2])
+}
+
+function pickCurrentSlot(slots) {
+  if (!slots.length) return ''
+  const now = new Date()
+  const nowMin = now.getHours() * 60 + now.getMinutes()
+  // 1. Exact active slot match (supports wrap past midnight)
+  for (const s of slots) {
+    const from = parseTimeToMinutes(s.time_from)
+    const to = parseTimeToMinutes(s.time_to)
+    if (from === null || to === null) continue
+    if (from <= to) {
+      if (nowMin >= from && nowMin <= to) return s.external_code
+    } else if (nowMin >= from || nowMin <= to) {
+      return s.external_code
+    }
+  }
+  // 2. Next upcoming slot today
+  let best = null
+  let bestDiff = Infinity
+  for (const s of slots) {
+    const from = parseTimeToMinutes(s.time_from)
+    if (from !== null && from >= nowMin && from - nowMin < bestDiff) {
+      bestDiff = from - nowMin
+      best = s.external_code
+    }
+  }
+  return best || slots[0]?.external_code || ''
+}
+
 async function openRoom(codeOrQr) {
   submitMsg.value = ''
   photoError.value = false
@@ -294,7 +367,9 @@ async function openRoom(codeOrQr) {
   roomTemplate.value = res.template
   roomSlots.value = res.slots || []
   roomItems.value = res.items || []
-  selectedSlotCode.value = roomSlots.value[0]?.external_code || ''
+  const matched = pickCurrentSlot(roomSlots.value)
+  autoMatchedSlotCode.value = matched
+  selectedSlotCode.value = matched
   checkedCodes.value = []
   photos.value = []
   notes.value = ''
@@ -864,6 +939,7 @@ async function deleteItem(it) {
             @click="selectedSlotCode = s.external_code"
           >
             {{ pickI18n(s.name_i18n, s.name) }}
+            <span v-if="s.external_code === autoMatchedSlotCode" title="Auto-selected current time slot"> ⏰</span>
             <span v-if="s.time_from || s.time_to" style="opacity: .75; font-size: 11px"> ({{ s.time_from }}–{{ s.time_to }})</span>
           </button>
         </div>
@@ -1121,7 +1197,7 @@ async function deleteItem(it) {
       <!-- Setup: Rooms -->
       <div v-else-if="setupTab === 'rooms'">
         <div class="section-header" style="margin-bottom: 10px">
-          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
             <select v-model="setupRoomFloor" class="lang-select">
               <option value="">{{ t.checklists.allFloors }}</option>
               <option v-for="f in boot.floors" :key="f.external_code" :value="f.external_code">
@@ -1129,22 +1205,47 @@ async function deleteItem(it) {
               </option>
             </select>
             <input v-model="setupRoomSearch" type="search" class="search-input" :placeholder="t.checklists.roomSearchPh" />
+            <label style="font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer">
+              <input v-model="setupRoomUnassignedOnly" type="checkbox" />
+              {{ t.checklists.unassignedOnly }} ({{ unassignedRoomCount }})
+            </label>
           </div>
           <button type="button" class="btn-primary" style="width: auto" @click="openRoomModal()">
             <Plus :size="15" /> {{ t.checklists.addRoom }}
           </button>
         </div>
+        <div v-if="selectedSetupRoomIds.length > 0" class="warning-banner" style="background: #eff6ff; border-color: #93c5fd; color: #1e3a8a; margin-bottom: 10px">
+          <span>Selected <strong>{{ selectedSetupRoomIds.length }}</strong> rooms</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+            <select v-model="bulkTemplateCode" class="lang-select">
+              <option value="">— Template —</option>
+              <option v-for="tp in boot.templates" :key="tp.external_code" :value="tp.external_code">
+                {{ pickI18n(tp.name_i18n, tp.name) }}
+              </option>
+            </select>
+            <button type="button" class="btn-primary" style="width: auto" :disabled="!bulkTemplateCode" @click="applyBulkTemplate">
+              {{ t.checklists.bulkAssignTpl }}
+            </button>
+          </div>
+        </div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr><th>#</th><th>Room</th><th>Floor</th><th>Template</th><th>QR Token</th><th>Action</th></tr>
+              <tr>
+                <th><input type="checkbox" @change="toggleAllSetupRooms" /></th>
+                <th>#</th><th>Room</th><th>Floor</th><th>Template</th><th>QR Token</th><th>Action</th>
+              </tr>
             </thead>
             <tbody>
               <tr v-for="r in setupFilteredRooms.slice(0, 150)" :key="r.id">
+                <td><input type="checkbox" :checked="selectedSetupRoomIds.includes(r.id)" @change="toggleSetupRoom(r.id)" /></td>
                 <td>{{ r.room_number || '—' }}</td>
                 <td><strong>{{ pickI18n(r.name_i18n, r.name) }}</strong></td>
                 <td>{{ floorNameByCode.get(r.floor_code) || '—' }}</td>
-                <td>{{ tplNameByCode.get(r.template_code) || '—' }}</td>
+                <td>
+                  <span v-if="tplNameByCode.get(r.template_code)">{{ tplNameByCode.get(r.template_code) }}</span>
+                  <span v-else class="status-badge badge-amber">—</span>
+                </td>
                 <td><code>{{ r.qr_token }}</code></td>
                 <td style="display: flex; gap: 6px; flex-wrap: wrap">
                   <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="openRoomModal(r)">
