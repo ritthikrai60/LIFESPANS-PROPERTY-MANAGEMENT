@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { Plus, Download, MessageSquare, Camera, ShoppingCart, X } from 'lucide-vue-next'
 import { apiRequest } from '../api/client.js'
 import { authState } from '../stores/auth.js'
+import { translateStatus, statusBadgeClass } from '../i18n/index.js'
 import { processPhotoWithWatermark } from '../utils/watermark.js'
 import { enqueueAction, isOnline } from '../utils/offlineQueue.js'
 
@@ -155,7 +156,7 @@ function requestPartsForTicket(ticket) {
       </div>
     </div>
 
-    <div class="table-wrap">
+    <div class="table-wrap desktop-table-wrap">
       <table class="data-table">
         <thead>
           <tr>
@@ -177,7 +178,7 @@ function requestPartsForTicket(ticket) {
           </tr>
           <tr v-for="r in items" :key="r.id" style="cursor: pointer" @click="openDetail(r)">
             <td><strong>{{ r.ticket_number || `#${r.id}` }}</strong></td>
-            <td><span class="status-badge" :class="r.status">{{ r.status_label || r.status }}</span></td>
+            <td><span class="status-badge" :class="statusBadgeClass(r.status, r.status_label)">{{ translateStatus(r.status, r.status_label) }}</span></td>
             <td>{{ r.subject }}</td>
             <td>{{ r.exact_location || r.object_name || '—' }}</td>
             <td>{{ r.initiator_name || '—' }}</td>
@@ -186,6 +187,22 @@ function requestPartsForTicket(ticket) {
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <div class="mobile-card-list">
+      <div v-if="loading" class="m-card" style="text-align: center; color: #64748b">กำลังโหลดข้อมูล...</div>
+      <div v-else-if="items.length === 0" class="m-card" style="text-align: center; color: #64748b">ไม่พบรายการ</div>
+      <div v-for="r in items" :key="'m-' + r.id" class="m-card" @click="openDetail(r)">
+        <div class="m-card-head">
+          <strong>{{ r.ticket_number || `#${r.id}` }}</strong>
+          <span class="status-badge" :class="statusBadgeClass(r.status, r.status_label)">{{ translateStatus(r.status, r.status_label) }}</span>
+        </div>
+        <div class="m-card-title">{{ r.subject }}</div>
+        <div class="m-card-meta">
+          <span>📍 {{ r.exact_location || r.object_name || '—' }}</span>
+          <span>👤 {{ r.initiator_name || '—' }}</span>
+        </div>
+      </div>
     </div>
 
     <!-- Create Ticket Modal -->
@@ -242,7 +259,7 @@ function requestPartsForTicket(ticket) {
           <button type="button" class="btn-secondary" @click="detail = null"><X :size="16" /></button>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px">
-          <span class="status-badge" :class="detail.status">{{ detail.status_label || detail.status }}</span>
+          <span class="status-badge" :class="statusBadgeClass(detail.status, detail.status_label)">{{ translateStatus(detail.status, detail.status_label) }}</span>
           <span class="status-badge">{{ detail.exact_location || detail.object_name || 'ไม่ระบุสถานที่' }}</span>
         </div>
         <p v-if="detail.description" style="font-size: 14px; color: #334155">{{ detail.description }}</p>

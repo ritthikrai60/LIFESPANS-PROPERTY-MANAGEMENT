@@ -1,10 +1,18 @@
 {
   "name": "Veda Ops Platform",
   "short_name": "VedaOps",
-  "description": "Facility Management, CMMS, QR Checklists & Operations Platform",
+  "description": "Mobile-First Facility Management, QR Checklists, Maintenance & Procurement",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#EFF2F4",
   "theme_color": "#15222E",
-  "orientation": "any"
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

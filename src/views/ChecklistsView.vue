@@ -1,11 +1,72 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { QrCode, Camera, AlertTriangle, CheckCircle2, ArrowLeft, X } from 'lucide-vue-next'
 import { apiRequest } from '../api/client.js'
 import { authState } from '../stores/auth.js'
 import { pickI18n, t } from '../i18n/index.js'
 import { processPhotoWithWatermark } from '../utils/watermark.js'
 import { enqueueAction, isOnline } from '../utils/offlineQueue.js'
+
+const props = defineProps({ qrTrigger: { type: Number, default: 0 } })
+
+const showCameraModal = ref(false)
+const cameraError = ref('')
+const videoRef = ref(null)
+let cameraStream = null
+let scanRaf = null
+
+async function openCameraScanner() {
+  cameraError.value = ''
+  showCameraModal.value = true
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' }
+    })
+    setTimeout(() => {
+      if (videoRef.value) {
+        videoRef.value.srcObject = cameraStream
+        videoRef.value.play().catch(() => {})
+        startBarcodeLoop()
+      }
+    }, 100)
+  } catch {
+    cameraError.value = t.value.cameraNotSupported
+  }
+}
+
+function startBarcodeLoop() {
+  if (!('BarcodeDetector' in window)) {
+    cameraError.value = t.value.cameraNotSupported
+    return
+  }
+  const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
+  const loop = async () => {
+    if (!showCameraModal.value || !videoRef.value) return
+    try {
+      const codes = await detector.detect(videoRef.value)
+      if (codes && codes.length > 0) {
+        const val = codes[0].rawValue
+        closeCameraScanner()
+        openRoom(val)
+        return
+      }
+    } catch {}
+    scanRaf = requestAnimationFrame(loop)
+  }
+  scanRaf = requestAnimationFrame(loop)
+}
+
+function closeCameraScanner() {
+  showCameraModal.value = false
+  if (scanRaf) { cancelAnimationFrame(scanRaf); scanRaf = null }
+  if (cameraStream) {
+    cameraStream.getTracks().forEach((tr) => tr.stop())
+    cameraStream = null
+  }
+}
+
+onUnmounted(closeCameraScanner)
+watch(() => props.qrTrigger, (v) => { if (v > 0) openCameraScanner() })
 
 const subTab = ref('inspect') // 'inspect' | 'heatmap' | 'journal' | 'rooms'
 const boot = ref({ floors: [], zones: [], templates: [], slots: [], rooms: [] })
@@ -214,6 +275,9 @@ async function verifyRound(roundId) {
             placeholder="สแกน/วางรหัส QR ห้อง (เช่น chk_r1)"
             @keyup.enter="qrInput && openRoom(qrInput)"
           />
+          <button type="button" class="btn-primary" style="width: auto; background: var(--energy-rose)" @click="openCameraScanner">
+            <Camera :size="16" /> {{ t.scanQrNow }}
+          </button>
           <button type="button" class="btn-primary" style="width: auto" @click="qrInput && openRoom(qrInput)">
             <QrCode :size="16" /> เปิดเช็คลิสต์
           </button>
@@ -385,6 +449,24 @@ async function verifyRound(roundId) {
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- Camera QR Scanner Modal -->
+    <div v-if="showCameraModal" class="modal-backdrop" @click.self="closeCameraScanner">
+      <div class="modal-card" style="text-align: center">
+        <div class="modal-head">
+          <h3>{{ t.cameraQrTitle }}</h3>
+          <button type="button" class="btn-secondary" @click="closeCameraScanner"><X :size="16" /></button>
+        </div>
+        <div class="qr-scanner-box">
+          <video ref="videoRef" playsinline muted></video>
+          <div class="qr-scanner-reticle"></div>
+        </div>
+        <p v-if="cameraError" style="font-size: 13px; color: #b45309; margin-bottom: 12px">{{ cameraError }}</p>
+        <button type="button" class="btn-secondary" style="width: 100%; justify-content: center" @click="closeCameraScanner">
+          {{ t.close }}
+        </button>
+      </div>
     </div>
 
     <!-- 1-Click Repair Modal -->

@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { Plus, X } from 'lucide-vue-next'
 import { apiRequest } from '../api/client.js'
-import { pickI18n } from '../i18n/index.js'
+import { pickI18n, translateStatus, statusBadgeClass } from '../i18n/index.js'
 
 const props = defineProps({ prefillJustification: { type: String, default: '' } })
 
@@ -67,24 +67,42 @@ async function adjustStock(mat, delta) {
       </button>
     </div>
 
-    <div v-if="tab === 'requests'" class="table-wrap">
-      <table class="data-table">
-        <thead><tr><th>ID</th><th>สถานะ</th><th>เหตุผล / รายการขอซื้อ</th><th>ผู้ขอ</th><th>วันที่</th><th>ดำเนินการ</th></tr></thead>
-        <tbody>
-          <tr v-for="r in data.requests" :key="r.id">
-            <td><strong>#{{ r.id }}</strong></td>
-            <td><span class="status-badge" :class="r.status">{{ r.status_label || r.status }}</span></td>
-            <td>{{ r.justification || r.request_type || '—' }}</td>
-            <td>{{ r.author_name || '—' }}</td>
-            <td>{{ r.requested_at ? new Date(r.requested_at).toLocaleDateString('th-TH') : '—' }}</td>
-            <td style="display: flex; gap: 6px">
-              <button v-if="r.status === 'new'" type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'approved')">อนุมัติงบ</button>
-              <button v-if="r.status === 'approved'" type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'purchasing')">สั่งซื้อ</button>
-              <button v-if="r.status !== 'received'" type="button" class="btn-primary" style="width: auto; padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'received')">รับสินค้า</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-if="tab === 'requests'">
+      <div class="table-wrap desktop-table-wrap">
+        <table class="data-table">
+          <thead><tr><th>ID</th><th>สถานะ</th><th>เหตุผล / รายการขอซื้อ</th><th>ผู้ขอ</th><th>วันที่</th><th>ดำเนินการ</th></tr></thead>
+          <tbody>
+            <tr v-for="r in data.requests" :key="r.id">
+              <td><strong>#{{ r.id }}</strong></td>
+              <td><span class="status-badge" :class="statusBadgeClass(r.status, r.status_label)">{{ translateStatus(r.status, r.status_label) }}</span></td>
+              <td>{{ r.justification || r.request_type || '—' }}</td>
+              <td>{{ r.author_name || '—' }}</td>
+              <td>{{ r.requested_at ? new Date(r.requested_at).toLocaleDateString('th-TH') : '—' }}</td>
+              <td style="display: flex; gap: 6px">
+                <button v-if="r.status === 'new'" type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'approved')">อนุมัติงบ</button>
+                <button v-if="r.status === 'approved'" type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'purchasing')">สั่งซื้อ</button>
+                <button v-if="r.status !== 'received'" type="button" class="btn-primary" style="width: auto; padding: 4px 8px; font-size: 12px" @click="setStatus(r.id, 'received')">รับสินค้า</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mobile-card-list">
+        <div v-for="r in data.requests" :key="'mp-' + r.id" class="m-card">
+          <div class="m-card-head">
+            <strong>#{{ r.id }}</strong>
+            <span class="status-badge" :class="statusBadgeClass(r.status, r.status_label)">{{ translateStatus(r.status, r.status_label) }}</span>
+          </div>
+          <div class="m-card-title">{{ r.justification || r.request_type || '—' }}</div>
+          <div class="m-card-meta">
+            <span>👤 {{ r.author_name || '—' }}</span>
+            <span>📅 {{ r.requested_at ? new Date(r.requested_at).toLocaleDateString('th-TH') : '—' }}</span>
+          </div>
+          <div v-if="r.status !== 'received'" class="m-card-actions">
+            <button type="button" class="btn-primary" @click="setStatus(r.id, 'received')">รับสินค้า</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div v-else-if="tab === 'materials'" class="table-wrap">

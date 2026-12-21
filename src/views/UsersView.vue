@@ -85,27 +85,41 @@ async function createStaff() {
       </div>
     </div>
 
-    <div v-if="tab === 'staff'" class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>ชื่อ-สกุล</th>
-            <th>แผนก</th>
-            <th>ตำแหน่ง</th>
-            <th>เบอร์โทร</th>
-            <th>Username</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="s in filteredStaff" :key="s.id">
-            <td><strong>{{ s.full_name }}</strong></td>
-            <td>{{ pickI18n(s.department_i18n, s.department_name) || '—' }}</td>
-            <td>{{ pickI18n(s.position_i18n, s.position_name) || '—' }}</td>
-            <td>{{ s.phone || '—' }}</td>
-            <td><code>{{ s.username || '—' }}</code></td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-if="tab === 'staff'">
+      <div class="table-wrap desktop-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ชื่อ-สกุล</th>
+              <th>แผนก</th>
+              <th>ตำแหน่ง</th>
+              <th>เบอร์โทร</th>
+              <th>Username</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in filteredStaff" :key="s.id">
+              <td><strong>{{ s.full_name }}</strong></td>
+              <td>{{ pickI18n(s.department_i18n, s.department_name) || '—' }}</td>
+              <td>{{ pickI18n(s.position_i18n, s.position_name) || '—' }}</td>
+              <td>{{ s.phone || '—' }}</td>
+              <td><code>{{ s.username || '—' }}</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mobile-card-list">
+        <div v-for="s in filteredStaff" :key="'ms-' + s.id" class="m-card">
+          <div class="m-card-head">
+            <div class="m-card-title">{{ s.full_name }}</div>
+            <a v-if="s.phone" :href="'tel:' + s.phone" class="status-badge badge-teal" style="text-decoration: none">📞 โทร</a>
+          </div>
+          <div class="m-card-meta">
+            <span>{{ pickI18n(s.department_i18n, s.department_name) || '—' }}</span>
+            <span>· {{ pickI18n(s.position_i18n, s.position_name) || '—' }}</span>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div v-else-if="tab === 'accounts'" class="table-wrap">

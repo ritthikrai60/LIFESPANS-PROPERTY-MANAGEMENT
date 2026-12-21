@@ -18,6 +18,52 @@ export function pickI18n(i18nObj, fallback = '') {
   return i18nObj[l] || i18nObj.en || i18nObj.ru || i18nObj.th || fallback
 }
 
+const STATUS_MAP = {
+  new: { th: 'ใหม่', en: 'New', ru: 'Новая', cls: 'badge-blue' },
+  'новая': { th: 'ใหม่', en: 'New', ru: 'Новая', cls: 'badge-blue' },
+  open: { th: 'กำลังดำเนินการ', en: 'In Progress', ru: 'В работе', cls: 'badge-amber' },
+  in_progress: { th: 'กำลังดำเนินการ', en: 'In Progress', ru: 'В работе', cls: 'badge-amber' },
+  'в работе': { th: 'กำลังดำเนินการ', en: 'In Progress', ru: 'В работе', cls: 'badge-amber' },
+  closed: { th: 'ปิดงานแล้ว', en: 'Closed', ru: 'Закрыто', cls: 'badge-green' },
+  done: { th: 'เสร็จแล้ว', en: 'Done', ru: 'Выполнено', cls: 'badge-green' },
+  completed: { th: 'ปิดงานแล้ว', en: 'Completed', ru: 'Завершено', cls: 'badge-green' },
+  'закрыто': { th: 'ปิดงานแล้ว', en: 'Closed', ru: 'Закрыто', cls: 'badge-green' },
+  'выполнено': { th: 'เสร็จแล้ว', en: 'Done', ru: 'Выполнено', cls: 'badge-green' },
+  cancelled: { th: 'ยกเลิก', en: 'Cancelled', ru: 'Отменено', cls: 'badge-gray' },
+  canceled: { th: 'ยกเลิก', en: 'Cancelled', ru: 'Отменено', cls: 'badge-gray' },
+  'отменено': { th: 'ยกเลิก', en: 'Cancelled', ru: 'Отменено', cls: 'badge-gray' },
+  draft: { th: 'ฉบับร่าง', en: 'Draft', ru: 'Черновик', cls: 'badge-gray' },
+  'черновик': { th: 'ฉบับร่าง', en: 'Draft', ru: 'Черновик', cls: 'badge-gray' },
+  subm: { th: 'ส่งคำขอแล้ว', en: 'Submitted', ru: 'Подана', cls: 'badge-blue' },
+  submitted: { th: 'ส่งคำขอแล้ว', en: 'Submitted', ru: 'Подана', cls: 'badge-blue' },
+  'подана': { th: 'ส่งคำขอแล้ว', en: 'Submitted', ru: 'Подана', cls: 'badge-blue' },
+  approved: { th: 'อนุมัติแล้ว', en: 'Approved', ru: 'Согласовано', cls: 'badge-teal' },
+  'согласовано': { th: 'อนุมัติแล้ว', en: 'Approved', ru: 'Согласовано', cls: 'badge-teal' },
+  received: { th: 'รับสินค้าแล้ว', en: 'Received', ru: 'Принято', cls: 'badge-green' },
+  'принято': { th: 'รับสินค้าแล้ว', en: 'Received', ru: 'Принято', cls: 'badge-green' },
+  order_accepted: { th: 'รับงานแล้ว', en: 'Accepted', ru: 'Принят', cls: 'badge-teal' },
+  accepted: { th: 'รับงานแล้ว', en: 'Accepted', ru: 'Принят', cls: 'badge-teal' },
+  pending: { th: 'รอดำเนินการ', en: 'Pending', ru: 'Ожидает', cls: 'badge-amber' },
+  'ожидает': { th: 'รอดำเนินการ', en: 'Pending', ru: 'Ожидает', cls: 'badge-amber' },
+  overdue: { th: 'เกินกำหนด', en: 'Overdue', ru: 'Просрочено', cls: 'badge-red' },
+  'просрочено': { th: 'เกินกำหนด', en: 'Overdue', ru: 'Просрочено', cls: 'badge-red' }
+}
+
+export function translateStatus(status, fallbackLabel = '') {
+  const k1 = String(status || '').trim().toLowerCase()
+  const k2 = String(fallbackLabel || '').trim().toLowerCase()
+  const hit = STATUS_MAP[k1] || STATUS_MAP[k2]
+  if (hit) return hit[currentLang.value] || hit.th
+  return fallbackLabel || status || '—'
+}
+
+export function statusBadgeClass(status, fallbackLabel = '') {
+  const k1 = String(status || '').trim().toLowerCase()
+  const k2 = String(fallbackLabel || '').trim().toLowerCase()
+  const hit = STATUS_MAP[k1] || STATUS_MAP[k2]
+  return hit ? hit.cls : 'badge-gray'
+}
+
 const MESSAGES = {
   th: {
     brand: 'Veda Ops Platform',
@@ -53,6 +99,13 @@ const MESSAGES = {
     queuedSync: 'รอซิงก์',
     syncNow: 'ซิงก์ทันที',
     darkPhotoWarn: 'รูปภาพค่อนข้างมืด — แนะนำให้เปิดไฟหรือถ่ายใหม่ให้สว่างชัดเจน',
+    installApp: 'ติดตั้งเป็นแอปบนมือถือ',
+    installHintIos: 'บน iPhone: กดปุ่มแชร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"',
+    scanQrNow: 'สแกน QR',
+    moreMenu: 'เพิ่มเติม',
+    callStaff: 'โทรออก',
+    cameraQrTitle: 'ส่องกล้องไปที่ป้าย QR ห้อง',
+    cameraNotSupported: 'อุปกรณ์นี้ไม่รองรับการสแกนอัตโนมัติ — เลือกห้องจากรายการด้านล่างได้ทันที',
     roleModes: {
       admin: 'ผู้บริหาร (Command Center)',
       housekeeping: 'โหมดแม่บ้าน (Quick Scan)',
@@ -118,6 +171,13 @@ const MESSAGES = {
     queuedSync: 'Pending sync',
     syncNow: 'Sync Now',
     darkPhotoWarn: 'Photo looks dark — consider turning on lights or retaking.',
+    installApp: 'Install as Mobile App',
+    installHintIos: 'On iPhone: tap Share → "Add to Home Screen"',
+    scanQrNow: 'Scan QR',
+    moreMenu: 'More',
+    callStaff: 'Call',
+    cameraQrTitle: 'Point camera at room QR code',
+    cameraNotSupported: 'Auto-scan unsupported on this browser — pick a room below.',
     roleModes: {
       admin: 'Executive (Command Center)',
       housekeeping: 'Housekeeping (Quick Scan)',
@@ -183,6 +243,13 @@ const MESSAGES = {
     queuedSync: 'В очереди',
     syncNow: 'Синхронизировать',
     darkPhotoWarn: 'Фото слишком тёмное — включите свет или переснимите.',
+    installApp: 'Установить как приложение',
+    installHintIos: 'На iPhone: «Поделиться» → «На экран Домой»',
+    scanQrNow: 'Сканер QR',
+    moreMenu: 'Ещё',
+    callStaff: 'Позвонить',
+    cameraQrTitle: 'Наведите камеру на QR-код помещения',
+    cameraNotSupported: 'Автосканирование недоступно — выберите помещение ниже.',
     roleModes: {
       admin: 'Руководитель (Центр управления)',
       housekeeping: 'Клининг (Быстрый QR)',

@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { CheckSquare, ClipboardList, Wrench } from 'lucide-vue-next'
 import { apiRequest } from '../api/client.js'
-import { pickI18n } from '../i18n/index.js'
+import { pickI18n, translateStatus, statusBadgeClass } from '../i18n/index.js'
 
 const tab = ref('plans')
 const zoneFilter = ref('')
@@ -186,26 +186,43 @@ async function closeWorkOrder(id) {
       </div>
     </div>
 
-    <div v-else-if="tab === 'orders'" class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr><th>เลขที่</th><th>สถานะ</th><th>โซน</th><th>ผู้รับผิดชอบ</th><th>วันที่</th><th>จัดการ</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="w in data.workOrders" :key="w.id">
-            <td><strong>{{ w.order_number || `#${w.id}` }}</strong></td>
-            <td><span class="status-badge" :class="w.status">{{ w.status }}</span></td>
-            <td>{{ w.zone_name || '—' }}</td>
-            <td>{{ w.assignee_name || '—' }}</td>
-            <td>{{ w.shift_date ? String(w.shift_date).slice(0, 10) : '—' }}</td>
-            <td>
-              <button v-if="w.status !== 'closed'" type="button" class="btn-primary" style="width: auto; padding: 5px 10px; font-size: 12px" @click="closeWorkOrder(w.id)">
-                ปิดใบงาน
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-else-if="tab === 'orders'">
+      <div class="table-wrap desktop-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>เลขที่</th><th>สถานะ</th><th>โซน</th><th>ผู้รับผิดชอบ</th><th>วันที่</th><th>จัดการ</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="w in data.workOrders" :key="w.id">
+              <td><strong>{{ w.order_number || `#${w.id}` }}</strong></td>
+              <td><span class="status-badge" :class="statusBadgeClass(w.status)">{{ translateStatus(w.status) }}</span></td>
+              <td>{{ w.zone_name || '—' }}</td>
+              <td>{{ w.assignee_name || '—' }}</td>
+              <td>{{ w.shift_date ? String(w.shift_date).slice(0, 10) : '—' }}</td>
+              <td>
+                <button v-if="w.status !== 'closed'" type="button" class="btn-primary" style="width: auto; padding: 5px 10px; font-size: 12px" @click="closeWorkOrder(w.id)">
+                  ปิดใบงาน
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mobile-card-list">
+        <div v-for="w in data.workOrders" :key="'mw-' + w.id" class="m-card">
+          <div class="m-card-head">
+            <strong>{{ w.order_number || `#${w.id}` }}</strong>
+            <span class="status-badge" :class="statusBadgeClass(w.status)">{{ translateStatus(w.status) }}</span>
+          </div>
+          <div class="m-card-meta">
+            <span>📍 {{ w.zone_name || '—' }}</span>
+            <span>👤 {{ w.assignee_name || '—' }}</span>
+          </div>
+          <div v-if="w.status !== 'closed'" class="m-card-actions">
+            <button type="button" class="btn-primary" @click="closeWorkOrder(w.id)">ปิดใบงาน</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div v-else-if="tab === 'units'" class="table-wrap">

@@ -12,7 +12,9 @@ import {
   Settings,
   WifiOff,
   RefreshCw,
-  X
+  X,
+  Menu,
+  Download
 } from 'lucide-vue-next'
 import { t, currentLang, setLang } from './i18n/index.js'
 import { authState, fetchMe, logout, hasRole } from './stores/auth.js'
@@ -29,6 +31,35 @@ import ProcurementView from './views/ProcurementView.vue'
 
 const activeView = ref('home')
 const procurementPrefill = ref('')
+const showMoreSheet = ref(false)
+const qrScanTrigger = ref(0)
+
+// PWA Install Prompt
+const deferredInstallPrompt = ref(null)
+const showInstallBanner = ref(false)
+const isIosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream
+const isStandalone = window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone === true
+
+function handleBeforeInstall(e) {
+  e.preventDefault()
+  deferredInstallPrompt.value = e
+  showInstallBanner.value = true
+}
+
+async function triggerInstallApp() {
+  if (deferredInstallPrompt.value) {
+    deferredInstallPrompt.value.prompt()
+    await deferredInstallPrompt.value.userChoice
+    deferredInstallPrompt.value = null
+    showInstallBanner.value = false
+  }
+}
+
+function openQrFab() {
+  showMoreSheet.value = false
+  activeView.value = 'inspections'
+  qrScanTrigger.value++
+}
 
 const notifications = ref([])
 const unreadCount = ref(0)
@@ -71,6 +102,10 @@ function connectSse() {
 }
 
 onMounted(async () => {
+  window.addEventListener('beforeinstallprompt', handleBeforeInstall)
+  if (isIosDevice && !isStandalone && !localStorage.getItem('veda_hide_install')) {
+    showInstallBanner.value = true
+  }
   await fetchMe()
   if (authState.user) {
     loadNotifications()
@@ -79,7 +114,13 @@ onMounted(async () => {
   }
 })
 
+function dismissInstallBanner() {
+  showInstallBanner.value = false
+  localStorage.setItem('veda_hide_install', '1')
+}
+
 onUnmounted(() => {
+  window.removeEventListener('beforeinstallprompt', handleBeforeInstall)
   if (sseSource) {
     sseSource.close()
     sseSource = null
@@ -205,6 +246,21 @@ function openProcurementWithContext(text) {
           <span><WifiOff :size="16" style="vertical-align: middle" /> {{ t.offlineBanner }}</span>
         </div>
 
+        <div v-if="showInstallBanner && !isStandalone" class="install-banner">
+          <span>
+            <Download :size="16" style="vertical-align: middle; margin-right: 4px" />
+            {{ deferredInstallPrompt ? t.installApp : t.installHintIos }}
+          </span>
+          <div style="display: flex; gap: 6px; flex-shrink: 0">
+            <button v-if="deferredInstallPrompt" type="button" class="btn-primary" style="width: auto; padding: 6px 12px; font-size: 12px" @click="triggerInstallApp">
+              {{ t.installApp }}
+            </button>
+            <button type="button" class="btn-secondary" style="padding: 4px 8px" @click="dismissInstallBanner">
+              <X :size="14" />
+            </button>
+          </div>
+        </div>
+
         <HomeView
           v-if="activeView === 'home'"
           @open-module="activeView = $event"
@@ -213,24 +269,61 @@ function openProcurementWithContext(text) {
         <TicketsView v-else-if="activeView === 'requests'" @open-procurement="openProcurementWithContext" />
         <UsersView v-else-if="activeView === 'users'" />
         <PprView v-else-if="activeView === 'ppr'" />
-        <ChecklistsView v-else-if="activeView === 'inspections'" />
+        <ChecklistsView v-else-if="activeView === 'inspections'" :qr-trigger="qrScanTrigger" />
         <ProcurementView v-else-if="activeView === 'procurement'" :prefill-justification="procurementPrefill" />
       </main>
     </div>
 
     <nav class="mobile-tabbar">
-      <button
-        v-for="item in navItems.slice(0, 5)"
-        :key="item.id"
-        type="button"
-        class="mobile-tab-btn"
-        :class="{ active: activeView === item.id }"
-        @click="activeView = item.id"
-      >
-        <component :is="item.icon" :size="18" />
-        <span>{{ item.id === 'home' ? t.home : item.label.split(' ')[0] }}</span>
+      <button type="button" class="mobile-tab-btn" :class="{ active: activeView === 'home' }" @click="activeView = 'home'">
+        <Home :size="20" />
+        <span>{{ t.home }}</span>
+      </button>
+      <button v-if="hasRole('requests')" type="button" class="mobile-tab-btn" :class="{ active: activeView === 'requests' }" @click="activeView = 'requests'">
+        <ClipboardList :size="20" />
+        <span>แจ้งซ่อม</span>
+      </button>
+      <div class="fab-qr-slot">
+        <button type="button" class="fab-qr-btn" :aria-label="t.scanQrNow" @click="openQrFab">
+          <QrCode :size="26" />
+        </button>
+      </div>
+      <button v-if="hasRole('ppr')" type="button" class="mobile-tab-btn" :class="{ active: activeView === 'ppr' }" @click="activeView = 'ppr'">
+        <Wrench :size="20" />
+        <span>PPR</span>
+      </button>
+      <button type="button" class="mobile-tab-btn" :class="{ active: showMoreSheet || ['procurement', 'users'].includes(activeView) }" @click="showMoreSheet = true">
+        <Menu :size="20" />
+        <span>{{ t.moreMenu }}</span>
       </button>
     </nav>
+
+    <!-- Mobile More Sheet -->
+    <div v-if="showMoreSheet" class="modal-backdrop" @click.self="showMoreSheet = false">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>{{ t.moreMenu }}</h3>
+          <button type="button" class="btn-secondary" @click="showMoreSheet = false"><X :size="16" /></button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <button v-if="hasRole('procurement')" type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px" @click="activeView = 'procurement'; showMoreSheet = false">
+            <ShoppingCart :size="18" /> {{ t.modules.procurement.title }}
+          </button>
+          <button v-if="hasRole('users')" type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px" @click="activeView = 'users'; showMoreSheet = false">
+            <Users :size="18" /> {{ t.modules.users.title }}
+          </button>
+          <button v-if="hasRole('inspections')" type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px" @click="activeView = 'inspections'; showMoreSheet = false">
+            <QrCode :size="18" /> {{ t.modules.inspections.title }}
+          </button>
+          <button v-if="hasRole('admin')" type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px" @click="showMoreSheet = false; openAlertSettings()">
+            <Settings :size="18" /> {{ t.alertSettings }}
+          </button>
+          <button type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px; color: #dc2626" @click="logout">
+            <LogOut :size="18" /> {{ t.logout }}
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- Notification Modal -->
     <div v-if="showNotifDrawer" class="modal-backdrop" @click.self="showNotifDrawer = false">
