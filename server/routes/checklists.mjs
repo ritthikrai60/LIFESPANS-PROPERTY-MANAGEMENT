@@ -16,6 +16,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'GET' && pathname === '/api/checklists/bootstrap') {
     const user = await requireAuth(req, res)
     if (!user) return true
+    if (!requireRole(user, ['inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const slotCode = String(url.searchParams.get('slot_code') || '').trim()
     const roundsWhere = slotCode
@@ -78,7 +79,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'POST' && pathname === '/api/checklists/floors') {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const body = await readJsonBody(req)
     const { name, name_i18n } = buildI18n(body)
@@ -99,7 +100,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'PATCH' && floorMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(floorMatch[1])
     const cur = await query('SELECT * FROM checklist_floors WHERE id = $1', [id])
@@ -119,7 +120,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'DELETE' && floorMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(floorMatch[1])
     const force = url.searchParams.get('force') === 'true'
@@ -154,7 +155,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'POST' && pathname === '/api/checklists/rooms') {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const body = await readJsonBody(req)
     const { name, name_i18n } = buildI18n(body)
@@ -187,7 +188,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'POST' && roomRegenMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(roomRegenMatch[1])
     const qrToken = `qr_${crypto.randomUUID().slice(0, 10)}`
@@ -200,7 +201,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'PATCH' && roomCrudMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(roomCrudMatch[1])
     const cur = await query('SELECT * FROM checklist_rooms WHERE id = $1', [id])
@@ -236,7 +237,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'DELETE' && roomCrudMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(roomCrudMatch[1])
     const del = await query('DELETE FROM checklist_rooms WHERE id = $1 RETURNING id', [id])
@@ -248,7 +249,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'POST' && pathname === '/api/checklists/templates') {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const body = await readJsonBody(req)
     const { name, name_i18n } = buildI18n(body)
@@ -275,7 +276,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'PATCH' && tplMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(tplMatch[1])
     const cur = await query('SELECT * FROM checklist_templates WHERE id = $1', [id])
@@ -307,7 +308,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'DELETE' && tplMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(tplMatch[1])
     const force = url.searchParams.get('force') === 'true'
@@ -344,7 +345,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'POST' && pathname === '/api/checklists/slots/clone') {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const body = await readJsonBody(req)
     const sourceSlotCode = String(body.source_slot_code || '').trim()
@@ -413,7 +414,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'POST' && pathname === '/api/checklists/slots') {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const body = await readJsonBody(req)
     const { name, name_i18n } = buildI18n(body)
@@ -442,7 +443,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'PATCH' && slotMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(slotMatch[1])
     const cur = await query('SELECT * FROM checklist_slots WHERE id = $1', [id])
@@ -474,7 +475,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'DELETE' && slotMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(slotMatch[1])
     const cur = await query('SELECT * FROM checklist_slots WHERE id = $1', [id])
@@ -499,7 +500,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'POST' && pathname === '/api/checklists/items') {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const body = await readJsonBody(req)
     const { name, name_i18n } = buildI18n(body)
@@ -530,7 +531,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'PATCH' && itemMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(itemMatch[1])
     const cur = await query('SELECT * FROM checklist_items WHERE id = $1', [id])
@@ -563,7 +564,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'DELETE' && itemMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['admin', 'inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['admin'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const id = Number(itemMatch[1])
     const del = await query('DELETE FROM checklist_items WHERE id = $1 RETURNING id', [id])
@@ -577,6 +578,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'GET' && roomMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
+    if (!requireRole(user, ['inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const codeOrQr = decodeURIComponent(roomMatch[1])
     const roomRes = await query(
@@ -609,6 +611,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'GET' && pathname === '/api/checklists/rounds') {
     const user = await requireAuth(req, res)
     if (!user) return true
+    if (!requireRole(user, ['inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const dateStr = url.searchParams.get('date') || ''
     const templateCode = url.searchParams.get('template_code') || ''
@@ -664,6 +667,7 @@ export async function handleChecklistRoutes(req, res, pathname, url, { readJsonB
   if (req.method === 'POST' && pathname === '/api/checklists/rounds') {
     const user = await requireAuth(req, res)
     if (!user) return true
+    if (!requireRole(user, ['inspections'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const body = await readJsonBody(req)
     const roomCode = String(body.room_code || '').trim()

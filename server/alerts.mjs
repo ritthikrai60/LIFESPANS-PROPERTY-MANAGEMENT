@@ -172,6 +172,9 @@ export async function handleAlertRoutes(req, res, pathname, { readJsonBody, send
   if (req.method === 'GET' && pathname === '/api/alerts/settings') {
     const user = await requireAuth(req, res)
     if (!user) return true
+    if (!requireRole(user, ['admin'])) {
+      return sendJson(res, 403, { error: 'Admin role required' })
+    }
     const settings = await getAlertSettings()
     return sendJson(res, 200, { ok: true, settings })
   }
@@ -196,6 +199,9 @@ export async function handleAlertRoutes(req, res, pathname, { readJsonBody, send
   if (req.method === 'GET' && pathname === '/api/alerts/logs') {
     const user = await requireAuth(req, res)
     if (!user) return true
+    if (!requireRole(user, ['admin'])) {
+      return sendJson(res, 403, { error: 'Admin role required' })
+    }
     const logs = await query('SELECT * FROM alert_logs ORDER BY created_at DESC LIMIT 40')
     return sendJson(res, 200, { ok: true, items: logs.rows })
   }
@@ -203,6 +209,9 @@ export async function handleAlertRoutes(req, res, pathname, { readJsonBody, send
   if (req.method === 'POST' && pathname === '/api/alerts/test') {
     const user = await requireAuth(req, res)
     if (!user) return true
+    if (!requireRole(user, ['admin'])) {
+      return sendJson(res, 403, { error: 'Admin role required' })
+    }
     const title = '🔔 ทดสอบการแจ้งเตือน Veda Ops'
     const message = `ส่งทดสอบโดย ${user.display_name || user.username} (${new Date().toLocaleTimeString('th-TH')})`
     await createNotification(user.id, { title, body: message, category: 'alert' }, broadcastSseEvent)

@@ -12,7 +12,7 @@ const props = defineProps({ qrTrigger: { type: Number, default: 0 } })
 
 const canManage = computed(() => {
   const roles = authState.user?.roles || []
-  return roles.includes('admin') || roles.includes('inspections')
+  return roles.includes('admin')
 })
 
 const showCameraModal = ref(false)

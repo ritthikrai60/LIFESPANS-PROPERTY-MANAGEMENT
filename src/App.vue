@@ -41,6 +41,36 @@ const showQrApproveModal = ref(false)
 const qrApproveToken = ref('')
 const qrApproveMsg = ref('')
 
+// Forced Password Change state
+const forcePwForm = ref({ oldPassword: '', newPassword: '', confirmPassword: '', error: '', busy: false })
+async function submitForcePasswordChange() {
+  forcePwForm.value.error = ''
+  if (forcePwForm.value.newPassword.length < 6) {
+    forcePwForm.value.error = t.value.users.newPwPh
+    return
+  }
+  if (forcePwForm.value.newPassword !== forcePwForm.value.confirmPassword) {
+    forcePwForm.value.error = t.value.forcePw.mismatch
+    return
+  }
+  forcePwForm.value.busy = true
+  try {
+    await apiRequest('/api/auth/change-password', {
+      method: 'POST',
+      body: {
+        oldPassword: forcePwForm.value.oldPassword,
+        newPassword: forcePwForm.value.newPassword
+      }
+    })
+    if (authState.user) authState.user.must_change_password = false
+    forcePwForm.value = { oldPassword: '', newPassword: '', confirmPassword: '', error: '', busy: false }
+  } catch (err) {
+    forcePwForm.value.error = err.message || 'Failed to update password'
+  } finally {
+    forcePwForm.value.busy = false
+  }
+}
+
 async function submitQrApprove() {
   qrApproveMsg.value = ''
   if (!qrApproveToken.value.trim()) return
@@ -415,6 +445,35 @@ function openProcurementWithContext(text) {
           </div>
           <p v-if="qrApproveMsg" style="font-size: 13px; color: #0f766e; font-weight: 600; margin-bottom: 10px">{{ qrApproveMsg }}</p>
           <button type="submit" class="btn-primary">{{ t.qrApprove.submit }}</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Forced Password Change Modal (non-dismissible except Logout) -->
+    <div v-if="authState.user?.must_change_password" class="modal-backdrop">
+      <div class="modal-card" style="max-width: 440px">
+        <div class="modal-head">
+          <h3>{{ t.forcePw.title }}</h3>
+        </div>
+        <p style="font-size: 13px; color: #475569; margin-top: 0">{{ t.forcePw.subtitle }}</p>
+        <form @submit.prevent="submitForcePasswordChange">
+          <div class="field-group">
+            <label class="field-label">{{ t.forcePw.currentPw }}</label>
+            <input v-model="forcePwForm.oldPassword" type="password" class="field-input" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label">{{ t.forcePw.newPw }}</label>
+            <input v-model="forcePwForm.newPassword" type="password" class="field-input" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label">{{ t.forcePw.confirmPw }}</label>
+            <input v-model="forcePwForm.confirmPassword" type="password" class="field-input" required />
+          </div>
+          <div v-if="forcePwForm.error" class="warning-banner" style="background: #fee2e2; color: #991b1b; margin-bottom: 10px">{{ forcePwForm.error }}</div>
+          <div style="display: flex; gap: 8px">
+            <button type="button" class="btn-secondary" @click="logout">{{ t.logout }}</button>
+            <button type="submit" class="btn-primary" style="flex: 1" :disabled="forcePwForm.busy">{{ t.save }}</button>
+          </div>
         </form>
       </div>
     </div>

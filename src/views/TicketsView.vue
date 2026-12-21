@@ -59,8 +59,8 @@ async function loadTickets() {
 
 async function loadStaff() {
   try {
-    const res = await apiRequest('/api/users/master')
-    staffList.value = res.staff || []
+    const res = await apiRequest('/api/users/staff-options')
+    staffList.value = res.items || []
   } catch {
     staffList.value = []
   }

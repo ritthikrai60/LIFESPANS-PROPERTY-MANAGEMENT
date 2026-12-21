@@ -67,7 +67,7 @@ export async function handleTicketRoutes(req, res, pathname, url, { readJsonBody
   if (req.method === 'GET' && pathname === '/api/tickets') {
     const user = await requireAuth(req, res)
     if (!user) return true
-    if (!requireRole(user, ['requests'])) return sendJson(res, 403, { error: 'Forbidden' })
+    if (!requireRole(user, ['requests', 'ppr'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const tab = url.searchParams.get('tab') || 'all'
     const status = url.searchParams.get('status') || ''
@@ -198,6 +198,7 @@ export async function handleTicketRoutes(req, res, pathname, url, { readJsonBody
   if (req.method === 'GET' && idMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
+    if (!requireRole(user, ['requests', 'ppr'])) return sendJson(res, 403, { error: 'Forbidden' })
     const id = Number(idMatch[1])
     const tRes = await query('SELECT * FROM tickets WHERE id = $1', [id])
     if (tRes.rowCount === 0) return sendJson(res, 404, { error: 'Ticket not found' })
@@ -288,6 +289,7 @@ export async function handleTicketRoutes(req, res, pathname, url, { readJsonBody
   if (req.method === 'POST' && cmtMatch) {
     const user = await requireAuth(req, res)
     if (!user) return true
+    if (!requireRole(user, ['requests', 'ppr'])) return sendJson(res, 403, { error: 'Forbidden' })
     const id = String(cmtMatch[1])
     const body = await readJsonBody(req)
     const text = String(body.body || '').trim()

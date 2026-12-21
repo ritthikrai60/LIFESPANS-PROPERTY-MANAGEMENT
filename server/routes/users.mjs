@@ -13,10 +13,69 @@ function buildI18n(body, fallbackName = '') {
 export async function handleUserRoutes(req, res, pathname, { readJsonBody, sendJson }) {
   const parsedUrl = new URL(req.url || '/', 'http://localhost')
 
+  // GET /api/users/staff-options (lightweight dropdown list for any logged-in user)
+  if (req.method === 'GET' && pathname === '/api/users/staff-options') {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    const rowsRes = await query(
+      'SELECT id, external_code, full_name, department_code FROM staff ORDER BY full_name ASC'
+    )
+    return sendJson(res, 200, { ok: true, items: rowsRes.rows })
+  }
+
+  // POST /api/users/accounts/bulk-roles (assign roles by department)
+  if (req.method === 'POST' && pathname === '/api/users/accounts/bulk-roles') {
+    const user = await requireAuth(req, res)
+    if (!user) return true
+    if (!requireRole(user, ['admin', 'users'])) return sendJson(res, 403, { error: 'Forbidden' })
+
+    const body = await readJsonBody(req)
+    const departmentCode = String(body.department_code || '').trim()
+    const roles = Array.isArray(body.roles) ? body.roles.map(String).filter(Boolean) : []
+    const mode = body.mode === 'replace' ? 'replace' : 'add'
+    if (!departmentCode) return sendJson(res, 400, { error: 'department_code is required' })
+
+    const targetRes = await query(
+      `SELECT DISTINCT u.id
+       FROM users u
+       INNER JOIN staff s ON s.external_code = u.staff_code
+       WHERE s.department_code = $1`,
+      [departmentCode]
+    )
+    const userIds = targetRes.rows.map((r) => r.id)
+    if (userIds.length === 0) {
+      return sendJson(res, 200, { ok: true, updatedUsers: 0 })
+    }
+
+    const client = await getPool().connect()
+    try {
+      await client.query('BEGIN')
+      if (mode === 'replace') {
+        await client.query('DELETE FROM user_roles WHERE user_id = ANY($1::int[])', [userIds])
+      }
+      for (const uid of userIds) {
+        for (const rc of roles) {
+          await client.query(
+            'INSERT INTO user_roles (user_id, role_code) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+            [uid, rc]
+          )
+        }
+      }
+      await client.query('COMMIT')
+    } catch (err) {
+      await client.query('ROLLBACK')
+      throw err
+    } finally {
+      client.release()
+    }
+    return sendJson(res, 200, { ok: true, updatedUsers: userIds.length })
+  }
+
   // GET /api/users/master
   if (req.method === 'GET' && pathname === '/api/users/master') {
     const user = await requireAuth(req, res)
     if (!user) return true
+    if (!requireRole(user, ['admin', 'users'])) return sendJson(res, 403, { error: 'Forbidden' })
 
     const [staffRes, accountsRes, rolesRes, deptRes, posRes, objRes, classRes] = await Promise.all([
       query(`

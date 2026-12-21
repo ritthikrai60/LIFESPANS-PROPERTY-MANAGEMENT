@@ -64,6 +64,59 @@ const accModal = ref({
   error: ''
 })
 
+const bulkModal = ref({
+  open: false,
+  department_code: '',
+  mode: 'add',
+  roles: ['inspections', 'requests'],
+  busy: false,
+  error: ''
+})
+
+function openBulkModal() {
+  bulkModal.value = {
+    open: true,
+    department_code: accDeptFilter.value || data.value.departments?.[0]?.external_code || '',
+    mode: 'add',
+    roles: ['inspections', 'requests'],
+    busy: false,
+    error: ''
+  }
+}
+
+function toggleBulkRole(code) {
+  const set = new Set(bulkModal.value.roles)
+  if (set.has(code)) set.delete(code)
+  else set.add(code)
+  bulkModal.value.roles = [...set]
+}
+
+async function submitBulkRoles() {
+  bulkModal.value.error = ''
+  if (!bulkModal.value.department_code) {
+    bulkModal.value.error = 'Please select a department'
+    return
+  }
+  bulkModal.value.busy = true
+  try {
+    const res = await apiRequest('/api/users/accounts/bulk-roles', {
+      method: 'POST',
+      body: {
+        department_code: bulkModal.value.department_code,
+        roles: bulkModal.value.roles,
+        mode: bulkModal.value.mode
+      }
+    })
+    bulkModal.value.open = false
+    await loadAll()
+    flash(`✅ ${res.updatedUsers ?? 0} accounts updated`)
+  } catch (err) {
+    bulkModal.value.error = err.message || 'Bulk update failed'
+  } finally {
+    bulkModal.value.busy = false
+  }
+}
+
 // Master Data Modal (Department / Position / Object)
 const masterModal = ref({
   open: false,
@@ -468,6 +521,9 @@ async function deleteMaster(kind, row) {
         <button v-if="tab === 'staff'" type="button" class="btn-primary" style="width: auto" @click="openAddStaff">
           <UserPlus :size="16" /> {{ t.users.addBtn }}
         </button>
+        <button v-else-if="tab === 'accounts'" type="button" class="btn-primary" style="width: auto" @click="openBulkModal">
+          <KeyRound :size="16" /> {{ t.users.bulkAssignBtn }}
+        </button>
         <button v-else-if="tab === 'departments'" type="button" class="btn-primary" style="width: auto" @click="openMasterModal('departments')">
           <Plus :size="16" /> {{ t.users.addDept }}
         </button>
@@ -821,6 +877,57 @@ async function deleteMaster(kind, row) {
               <Trash2 :size="14" /> {{ t.users.deleteBtn }}
             </button>
           </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- BULK ASSIGN ROLES BY DEPARTMENT MODAL -->
+    <div v-if="bulkModal.open" class="modal-backdrop" @click.self="bulkModal.open = false">
+      <div class="modal-card" style="max-width: 520px">
+        <div class="modal-head">
+          <h3>{{ t.users.bulkAssignTitle }}</h3>
+          <button type="button" class="btn-secondary" @click="bulkModal.open = false"><X :size="16" /></button>
+        </div>
+        <form @submit.prevent="submitBulkRoles">
+          <div class="field-group">
+            <label class="field-label">{{ t.users.tabDepts }}</label>
+            <select v-model="bulkModal.department_code" class="field-input" required>
+              <option value="">—</option>
+              <option v-for="d in data.departments" :key="d.external_code" :value="d.external_code">
+                {{ pickI18n(d.name_i18n, d.name) }}
+              </option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label">{{ t.users.bulkMode }}</label>
+            <select v-model="bulkModal.mode" class="field-input">
+              <option value="add">{{ t.users.bulkModeAdd }}</option>
+              <option value="replace">{{ t.users.bulkModeReplace }}</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label">{{ t.users.rolePreset }}</label>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px">
+              <button
+                v-for="pr in ROLE_PRESETS"
+                :key="pr.key"
+                type="button"
+                class="btn-secondary"
+                style="padding: 4px 10px; font-size: 12px"
+                @click="bulkModal.roles = [...pr.roles]"
+              >
+                {{ pr.label }}
+              </button>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0">
+              <label v-for="r in data.roles" :key="r.code" style="display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer">
+                <input type="checkbox" :checked="bulkModal.roles.includes(r.code)" @change="toggleBulkRole(r.code)" />
+                {{ pickI18n(r.name_i18n, r.code) }}
+              </label>
+            </div>
+          </div>
+          <div v-if="bulkModal.error" class="warning-banner" style="background: #fee2e2; color: #991b1b; margin-bottom: 10px">{{ bulkModal.error }}</div>
+          <button type="submit" class="btn-primary" :disabled="bulkModal.busy">{{ t.save }}</button>
         </form>
       </div>
     </div>

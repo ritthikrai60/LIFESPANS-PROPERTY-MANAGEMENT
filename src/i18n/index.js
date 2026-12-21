@@ -201,7 +201,15 @@ const MESSAGES = {
       createAccount: 'สร้างบัญชี', manageAccount: 'จัดการบัญชี', genPassword: 'สุ่มรหัส',
       copyCreds: 'คัดลอก User/Pass', copied: 'คัดลอกแล้ว', rolePreset: 'ชุดสิทธิ์ด่วน',
       mustChangePw: 'บังคับเปลี่ยนรหัสผ่านเมื่อล็อกอิน', addDept: 'เพิ่มแผนก', addPos: 'เพิ่มตำแหน่ง',
-      addObj: 'เพิ่มอาคาร/วิลล่า', deleteBtn: 'ลบ', editBtn: 'แก้ไข'
+      addObj: 'เพิ่มอาคาร/วิลล่า', deleteBtn: 'ลบ', editBtn: 'แก้ไข',
+      bulkAssignBtn: 'กำหนดสิทธิ์ทั้งแผนก', bulkAssignTitle: 'กำหนดสิทธิ์เป็นชุดตามแผนก',
+      bulkMode: 'รูปแบบการอัปเดตสิทธิ์', bulkModeAdd: 'เพิ่มเข้าไปในสิทธิ์เดิม', bulkModeReplace: 'แทนที่สิทธิ์เดิมทั้งหมด'
+    },
+    forcePw: {
+      title: 'กรุณาเปลี่ยนรหัสผ่านก่อนใช้งาน',
+      subtitle: 'เพื่อความปลอดภัย บัญชีของคุณถูกตั้งค่าให้เปลี่ยนรหัสผ่านใหม่ในการเข้าสู่ระบบครั้งนี้',
+      currentPw: 'รหัสผ่านปัจจุบัน', newPw: 'รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)',
+      confirmPw: 'ยืนยันรหัสผ่านใหม่', mismatch: 'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน'
     },
     roleModes: {
       admin: 'ผู้บริหาร (Command Center)',
@@ -370,7 +378,15 @@ const MESSAGES = {
       createAccount: 'Create Account', manageAccount: 'Manage Account', genPassword: 'Generate',
       copyCreds: 'Copy User/Pass', copied: 'Copied', rolePreset: 'Quick Role Preset',
       mustChangePw: 'Require password change on login', addDept: 'Add Department', addPos: 'Add Position',
-      addObj: 'Add Building/Villa', deleteBtn: 'Delete', editBtn: 'Edit'
+      addObj: 'Add Building/Villa', deleteBtn: 'Delete', editBtn: 'Edit',
+      bulkAssignBtn: 'Bulk Assign by Dept', bulkAssignTitle: 'Bulk Assign Roles by Department',
+      bulkMode: 'Update Mode', bulkModeAdd: 'Add to existing roles', bulkModeReplace: 'Replace all existing roles'
+    },
+    forcePw: {
+      title: 'Password Change Required',
+      subtitle: 'For your security, please set a new password before continuing.',
+      currentPw: 'Current Password', newPw: 'New Password (min 6 chars)',
+      confirmPw: 'Confirm New Password', mismatch: 'Passwords do not match'
     },
     roleModes: {
       admin: 'Executive (Command Center)',
@@ -539,7 +555,15 @@ const MESSAGES = {
       createAccount: 'Создать аккаунт', manageAccount: 'Аккаунт', genPassword: 'Сгенерировать',
       copyCreds: 'Копировать логин/пароль', copied: 'Скопировано', rolePreset: 'Быстрые роли',
       mustChangePw: 'Сменить пароль при входе', addDept: 'Добавить отдел', addPos: 'Добавить должность',
-      addObj: 'Добавить объект', deleteBtn: 'Удалить', editBtn: 'Изменить'
+      addObj: 'Добавить объект', deleteBtn: 'Удалить', editBtn: 'Изменить',
+      bulkAssignBtn: 'Роли по отделу', bulkAssignTitle: 'Массовое назначение ролей по отделу',
+      bulkMode: 'Режим обновления', bulkModeAdd: 'Добавить к текущим ролям', bulkModeReplace: 'Заменить все текущие роли'
+    },
+    forcePw: {
+      title: 'Требуется смена пароля',
+      subtitle: 'В целях безопасности задайте новый пароль перед началом работы.',
+      currentPw: 'Текущий пароль', newPw: 'Новый пароль (мин. 6 символов)',
+      confirmPw: 'Подтвердите новый пароль', mismatch: 'Пароли не совпадают'
     },
     roleModes: {
       admin: 'Руководитель (Центр управления)',

@@ -1,6 +1,6 @@
 export const APP_INFO = {
   name: 'Veda Ops Platform',
-  version: 'v0.5.1',
+  version: 'v0.5.2',
   releaseDate: '2026-12-21',
   stack: 'Vue 3 · Vite · Node.js · PostgreSQL 16 · Offline PWA',
   repoUrl: 'https://github.com/ritthikrai60/LIFESPANS-PROPERTY-MANAGEMENT'
@@ -8,9 +8,39 @@ export const APP_INFO = {
 
 export const CHANGELOG = [
   {
-    version: 'v0.5.1',
+    version: 'v0.5.2',
     date: '2026-12-21',
     tag: 'Latest',
+    title: {
+      th: 'RBAC Hardening, กำหนดสิทธิ์ทั้งแผนก & บังคับเปลี่ยนรหัสผ่าน',
+      en: 'RBAC Hardening, Bulk Role Assign & Forced Password Change',
+      ru: 'Усиление RBAC, массовые роли по отделам и обязательная смена пароля'
+    },
+    highlights: {
+      th: [
+        'ล็อกสิทธิ์ /api/alerts/* ให้เฉพาะ Admin, แยก /api/users/staff-options และล็อก /api/users/master เฉพาะ Admin/Users',
+        'บังคับตรวจสิทธิ์ใน /api/tickets/:id, /api/checklists/* และจำกัด Setup CRUD (ชั้น/ห้อง/ช่วงเวลา) เฉพาะ Admin',
+        'เพิ่มปุ่ม "กำหนดสิทธิ์ทั้งแผนก" (Add / Replace) ในแท็บบัญชีผู้ใช้ & RBAC',
+        'เพิ่มหน้าจอบังคับเปลี่ยนรหัสผ่านทันทีเมื่อบัญชีมีค่า must_change_password = true'
+      ],
+      en: [
+        'Restricted /api/alerts/* to Admin only, split /api/users/staff-options, and locked /api/users/master to Admin/Users',
+        'Enforced role checks on /api/tickets/:id, /api/checklists/*, and restricted Setup CRUD to Admin only',
+        'Added Bulk Assign Roles by Department (Add / Replace) in Accounts & RBAC tab',
+        'Added non-dismissible Forced Password Change modal when must_change_password = true'
+      ],
+      ru: [
+        'Ограничен доступ к /api/alerts/* только для Admin, выделен /api/users/staff-options, закрыт /api/users/master',
+        'Усилены проверки прав на /api/tickets/:id, /api/checklists/* и настройку структуры (только Admin)',
+        'Добавлено массовое назначение ролей по отделу (Добавить / Заменить)',
+        'Добавлено окно обязательной смены пароля при must_change_password = true'
+      ]
+    }
+  },
+  {
+    version: 'v0.5.1',
+    date: '2026-12-21',
+    tag: 'Release',
     title: {
       th: 'หน้า Changelog & About ในเมนู Admin และ Settings',
       en: 'Changelog & About in Admin Menu & Settings',
