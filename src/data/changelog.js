@@ -1,0 +1,178 @@
+export const APP_INFO = {
+  name: 'Veda Ops Platform',
+  version: 'v0.5.1',
+  releaseDate: '2026-12-21',
+  stack: 'Vue 3 · Vite · Node.js · PostgreSQL 16 · Offline PWA',
+  repoUrl: 'https://github.com/ritthikrai60/LIFESPANS-PROPERTY-MANAGEMENT'
+}
+
+export const CHANGELOG = [
+  {
+    version: 'v0.5.1',
+    date: '2026-12-21',
+    tag: 'Latest',
+    title: {
+      th: 'หน้า Changelog & About ในเมนู Admin และ Settings',
+      en: 'Changelog & About in Admin Menu & Settings',
+      ru: 'Changelog и «О программе» в меню Admin и настройках'
+    },
+    highlights: {
+      th: [
+        'เพิ่มเมนู Admin & About / Changelog พร้อมป้ายเวอร์ชัน v0.5.1 ใน Sidebar และ Mobile Drawer',
+        'อัปเกรดหน้าต่าง Settings เป็น 3 แท็บ: ช่องทางแจ้งเตือน (Admin), ประวัติการอัปเดต (Changelog) และข้อมูลระบบ (About)',
+        'แสดงสถานะ API / PostgreSQL แบบเรียลไทม์ สิทธิ์ที่ใช้งานอยู่ และลิงก์ GitHub repository'
+      ],
+      en: [
+        'Added Admin & Changelog / About shortcut with v0.5.1 badge in Sidebar and Mobile Drawer',
+        'Upgraded Settings modal into 3 tabs: Alert Channels (Admin), Changelog, and About',
+        'Displays live API / PostgreSQL health status, active user roles, and GitHub repository link'
+      ],
+      ru: [
+        'Добавлены пункты Admin и Changelog / О программе с бейджем v0.5.1 в боковом меню и мобильной шторке',
+        'Окно настроек разделено на 3 вкладки: Каналы уведомлений (Admin), История изменений (Changelog) и О программе',
+        'Отображение живого статуса API / PostgreSQL, активных ролей и ссылки на GitHub репозиторий'
+      ]
+    }
+  },
+  {
+    version: 'v0.5.0',
+    date: '2026-12-21',
+    tag: 'Release',
+    title: {
+      th: 'CRUD โครงสร้างเช็คลิสต์เต็มรูปแบบ + ตัวกรองพนักงานละเอียด',
+      en: 'Full Checklist Structure CRUD & Multi-Facet User Filters',
+      ru: 'Полный CRUD структуры чек-листов и расширенные фильтры сотрудников'
+    },
+    highlights: {
+      th: [
+        'เพิ่มแท็บ "ตั้งค่าโครงสร้าง" ใน QR Checklists & Heatmap จัดการ ชั้น / ห้อง / เทมเพลต / ช่วงเวลา / หัวข้อตรวจได้ครบ CRUD พร้อมปุ่ม Regenerate QR และ Clone ช่วงเวลา',
+        'อัปเกรด Heatmap ให้กรองดูความครอบคลุมตามช่วงเวลาส่งงาน (Slot-Aware) ได้ทันที',
+        'เพิ่ม Multi-Facet Filter ในหน้า Users & Master Data กรองตามแผนก ตำแหน่ง สถานะบัญชี และสิทธิ์ RBAC',
+        'เพิ่มหน้าต่างจัดการพนักงานและบัญชีล็อกอินครบวงจร (แก้ Username/Password, สุ่มรหัส, Copy, Role Presets) และ CRUD แผนก/ตำแหน่ง/อาคาร'
+      ],
+      en: [
+        'Added Setup tab in QR Checklists & Heatmap with full CRUD for Floors, Rooms, Templates, Time Slots, and Items plus Regenerate QR and Slot Clone',
+        'Upgraded Heatmap with Slot-Aware coverage filtering',
+        'Added multi-facet filters in Users & Master Data by Department, Position, Account Status, and Role',
+        'Added unified Staff Edit & Account Lifecycle modal (username/password, generator, copy, role presets) plus Departments/Positions/Objects CRUD'
+      ],
+      ru: [
+        'Добавлена вкладка «Настройка» в чек-листах с полным CRUD этажей, помещений, шаблонов, слотов и пунктов, а также новый QR и клонирование слотов',
+        'Тепловая карта теперь поддерживает фильтр по временным слотам',
+        'Добавлены многоуровневые фильтры сотрудников и аккаунтов по отделу, должности, статусу и ролям',
+        'Единое окно управления сотрудником и аккаунтом (логин/пароль, генератор, копирование, пресеты ролей) + CRUD отделов, должностей и объектов'
+      ]
+    }
+  },
+  {
+    version: 'v0.4.0',
+    date: '2026-12-21',
+    tag: 'Release',
+    title: {
+      th: 'i18n ครบ 3 ภาษา, SLA Cron, สติกเกอร์ QR Offline และอัปเกรดทุกโมดูล',
+      en: '100% TH/EN/RU i18n, SLA Cron, Offline QR Stickers & Module Upgrades',
+      ru: 'Полная локализация TH/EN/RU, SLA-мониторинг, QR-наклейки и улучшения модулей'
+    },
+    highlights: {
+      th: [
+        'แปลภาษา TH / EN / RU ครบทุกหน้าจอ และ Export CSV แปลสถานะตามภาษาที่เลือก',
+        'เพิ่ม SLA Alert Cron ทุก 15 นาที แจ้งเตือนใบงานเกินกำหนดผ่าน SSE / Telegram / LINE',
+        'เพิ่ม Photo Lightbox, บังคับถ่ายรูปตามเทมเพลต, ปุ่มตรวจผ่าน/ตีกลับ และพิมพ์สติกเกอร์ QR แบบ Offline',
+        'เพิ่มรูปหลังซ่อม, มอบหมายช่าง, ค้นหาประวัติอุปกรณ์ PPR, เตือนสต็อกต่ำ และรีเซ็ตรหัสผ่านผู้ใช้งาน'
+      ],
+      en: [
+        'Full TH / EN / RU translation parity across all views plus localized CSV ticket export',
+        'Added 15-min SLA cron alerting overdue/unassigned tickets via SSE / Telegram / LINE',
+        'Added Photo Lightbox, required photo enforcement, supervisor verify/reject, and offline printable QR sticker sheet',
+        'Added after-repair photos, technician assignment, equipment QR lookup, low-stock alerts, and password reset'
+      ],
+      ru: [
+        'Полная локализация TH / EN / RU во всех модулях и экспорт CSV со статусами на выбранном языке',
+        'Добавлена проверка SLA каждые 15 минут с уведомлениями SSE / Telegram / LINE',
+        'Лайтбокс фото, обязательное фото, подтверждение/отклонение обходов и офлайн-печать QR-наклеек',
+        'Фото после ремонта, назначение исполнителей, поиск оборудования по QR, метка низкого остатка и сброс пароля'
+      ]
+    }
+  },
+  {
+    version: 'v0.3.0',
+    date: '2026-12-21',
+    tag: 'Release',
+    title: {
+      th: 'Mobile-First UX, ปุ่ม QR กลางจอ และดีไซน์ Google AI-Era',
+      en: 'Mobile-First UX, Floating QR FAB & Google AI-Era Visual Identity',
+      ru: 'Мобильный UX, кнопка QR-сканера и дизайн в стиле Google AI-Era'
+    },
+    highlights: {
+      th: [
+        'เพิ่ม Bottom Tab Bar บนมือถือพร้อมปุ่มสแกน QR ตรงกลาง (Camera BarcodeDetector)',
+        'ปรับพาเลตสีและ Hero Gradient ตามแนวทาง Google AI-Era visual identity',
+        'ระบบแปลสถานะอัตโนมัติ (translateStatus) ระหว่าง RU / TH / EN'
+      ],
+      en: [
+        'Added mobile bottom tab bar with floating center QR scanner FAB (BarcodeDetector)',
+        'Adopted Google AI-Era visual identity palette and hero gradient',
+        'Added automatic TH/EN/RU status translation (translateStatus)'
+      ],
+      ru: [
+        'Нижняя навигация для мобильных с центральной кнопкой сканера QR (BarcodeDetector)',
+        'Палитра и градиенты в стиле Google AI-Era',
+        'Автоматический перевод статусов между RU / TH / EN'
+      ]
+    }
+  },
+  {
+    version: 'v0.2.0',
+    date: '2026-12-21',
+    tag: 'Release',
+    title: {
+      th: 'ครบ 5 โมดูล, Offline PWA, ลายน้ำรูปภาพ และแจ้งเตือนเรียลไทม์',
+      en: 'All 5 Modules, Offline PWA, Photo Watermark & Real-Time Alerts',
+      ru: 'Все 5 модулей, офлайн-PWA, водяные знаки и уведомления'
+    },
+    highlights: {
+      th: [
+        'พัฒนาครบ 5 โมดูล: Requests, Users, PPR/TOiR, Checklists & Heatmap, Procurement',
+        'รองรับทำงานออฟไลน์ (Service Worker + Offline Sync Queue) และประทับลายน้ำเวลา/สถานที่บนรูปภาพ',
+        'เชื่อมแจ้งเตือนแบบ Real-time ผ่าน SSE, Telegram Bot และ LINE Notify'
+      ],
+      en: [
+        'Completed all 5 modules: Requests, Users, PPR/TOiR, Checklists & Heatmap, Procurement',
+        'Added Offline PWA queue (Service Worker) and automatic photo watermarking',
+        'Integrated real-time alerts via SSE, Telegram Bot, and LINE Notify'
+      ],
+      ru: [
+        'Реализованы все 5 модулей: заявки, пользователи, ППР, чек-листы с картой и закупки',
+        'Офлайн-очередь PWA (Service Worker) и автоматические водяные знаки на фото',
+        'Уведомления в реальном времени через SSE, Telegram и LINE Notify'
+      ]
+    }
+  },
+  {
+    version: 'v0.1.0',
+    date: '2026-12-13',
+    tag: 'Initial',
+    title: {
+      th: 'วางโครงสร้างระบบ, PostgreSQL 16 และย้ายข้อมูลจาก Aspans',
+      en: 'Initial Platform, PostgreSQL 16 Schema & Aspans Migrator',
+      ru: 'Первая версия платформы, PostgreSQL 16 и миграция из Aspans'
+    },
+    highlights: {
+      th: [
+        'วางโครงสร้าง Standalone App แทนระบบ Vedasiam Aspans Industry',
+        'ย้ายข้อมูลจริง: 216 ใบแจ้งซ่อม, 146 ห้อง, 416 อุปกรณ์, 878 แผน PPR, 91 พนักงาน',
+        'ระบบ Authentication (Password + QR Login) และ RBAC 6 สิทธิ์'
+      ],
+      en: [
+        'Initial standalone platform replacing Vedasiam Aspans Industry',
+        'Migrated real data: 216 tickets, 146 rooms, 416 assets, 878 PPR plans, 91 staff',
+        'Built Password + QR Login authentication and 6-role RBAC'
+      ],
+      ru: [
+        'Создана независимая платформа взамен Vedasiam Aspans Industry',
+        'Мигрированы реальные данные: 216 заявок, 146 помещений, 416 ед. оборудования, 878 планов ППР, 91 сотрудник',
+        'Аутентификация (пароль + QR-вход) и 6 ролей RBAC'
+      ]
+    }
+  }
+]

@@ -14,9 +14,12 @@ import {
   RefreshCw,
   X,
   Menu,
-  Download
+  Download,
+  History,
+  Info
 } from 'lucide-vue-next'
 import { t, currentLang, setLang } from './i18n/index.js'
+import { APP_INFO, CHANGELOG } from './data/changelog.js'
 import { authState, fetchMe, logout, hasRole } from './stores/auth.js'
 import { apiRequest } from './api/client.js'
 import { isOnline, offlineQueue, syncingQueue, flushOfflineQueue } from './utils/offlineQueue.js'
@@ -88,7 +91,9 @@ function openQrFab() {
 const notifications = ref([])
 const unreadCount = ref(0)
 const showNotifDrawer = ref(false)
-const showAlertModal = ref(false)
+const showSettingsModal = ref(false)
+const settingsTab = ref('alerts') // 'alerts' | 'changelog' | 'about'
+const healthInfo = ref({ ok: false, db: { ok: false } })
 const alertSettings = ref({
   telegramEnabled: false,
   telegramBotToken: '',
@@ -174,15 +179,32 @@ async function markAllRead() {
   notifications.value.forEach((n) => (n.is_read = true))
 }
 
-async function openAlertSettings() {
-  const res = await apiRequest('/api/alerts/settings')
-  alertSettings.value = res.settings || alertSettings.value
-  showAlertModal.value = true
+async function openSettings(tabName = 'alerts') {
+  if (tabName === 'alerts' && !hasRole('admin')) {
+    settingsTab.value = 'changelog'
+  } else {
+    settingsTab.value = tabName
+  }
+  showSettingsModal.value = true
+  try {
+    const h = await apiRequest('/api/health')
+    healthInfo.value = h
+  } catch {
+    healthInfo.value = { ok: false, db: { ok: false } }
+  }
+  if (hasRole('admin')) {
+    try {
+      const res = await apiRequest('/api/alerts/settings')
+      alertSettings.value = res.settings || alertSettings.value
+    } catch {
+      // non-fatal
+    }
+  }
 }
 
 async function saveAlertSettings() {
   await apiRequest('/api/alerts/settings', { method: 'PUT', body: alertSettings.value })
-  showAlertModal.value = false
+  showSettingsModal.value = false
 }
 
 async function sendTestAlert() {
@@ -224,6 +246,33 @@ function openProcurementWithContext(text) {
         </button>
       </nav>
 
+      <div style="padding: 8px 10px 4px; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid rgba(255,255,255,0.08)">
+        <button
+          v-if="hasRole('admin')"
+          type="button"
+          class="nav-item"
+          style="padding: 8px 10px; font-size: 13px; opacity: 0.9"
+          @click="openSettings('alerts')"
+        >
+          <Settings :size="16" />
+          <span>{{ t.settings.tabAlerts }}</span>
+        </button>
+        <button
+          type="button"
+          class="nav-item"
+          style="padding: 8px 10px; font-size: 13px; opacity: 0.9; justify-content: space-between"
+          @click="openSettings('changelog')"
+        >
+          <span style="display: inline-flex; align-items: center; gap: 10px">
+            <History :size="16" />
+            <span>{{ t.settings.adminMenuChangelog }}</span>
+          </span>
+          <span style="font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: rgba(56,189,248,0.2); color: #7dd3fc">
+            {{ APP_INFO.version }}
+          </span>
+        </button>
+      </div>
+
       <div class="sidebar-user">
         <div class="user-meta">
           <div class="user-name">{{ authState.user.display_name }}</div>
@@ -254,7 +303,7 @@ function openProcurementWithContext(text) {
             <option value="ru">RU</option>
           </select>
 
-          <button v-if="hasRole('admin')" type="button" class="lang-select" :title="t.alertSettings" @click="openAlertSettings">
+          <button type="button" class="lang-select" :title="t.settings.title" @click="openSettings(hasRole('admin') ? 'alerts' : 'about')">
             <Settings :size="16" style="vertical-align: middle" />
           </button>
 
@@ -342,8 +391,9 @@ function openProcurementWithContext(text) {
           <button type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px" @click="showMoreSheet = false; qrApproveMsg = ''; showQrApproveModal = true">
             <QrCode :size="18" /> {{ t.qrApprove.btn }}
           </button>
-          <button v-if="hasRole('admin')" type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px" @click="showMoreSheet = false; openAlertSettings()">
-            <Settings :size="18" /> {{ t.alertSettings }}
+          <button type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px" @click="showMoreSheet = false; openSettings(hasRole('admin') ? 'alerts' : 'changelog')">
+            <Settings :size="18" /> {{ t.settings.title }}
+            <span class="status-badge badge-blue" style="margin-left: auto; font-size: 11px">{{ APP_INFO.version }}</span>
           </button>
           <button type="button" class="btn-secondary" style="justify-content: flex-start; min-height: 48px; color: #dc2626" @click="logout">
             <LogOut :size="18" /> {{ t.logout }}
@@ -394,34 +444,130 @@ function openProcurementWithContext(text) {
       </div>
     </div>
 
-    <!-- Alert Channel Settings Modal -->
-    <div v-if="showAlertModal" class="modal-backdrop" @click.self="showAlertModal = false">
-      <div class="modal-card">
+    <!-- Tabbed Settings / Changelog / About Modal -->
+    <div v-if="showSettingsModal" class="modal-backdrop" @click.self="showSettingsModal = false">
+      <div class="modal-card" style="max-width: 660px; max-height: 88vh; display: flex; flex-direction: column">
         <div class="modal-head">
-          <h3>{{ t.alertSettings }}</h3>
-          <button type="button" class="btn-secondary" @click="showAlertModal = false"><X :size="16" /></button>
+          <h3>{{ t.settings.title }}</h3>
+          <button type="button" class="btn-secondary" @click="showSettingsModal = false"><X :size="16" /></button>
         </div>
-        <div class="field-group">
-          <label><input v-model="alertSettings.telegramEnabled" type="checkbox" /> เปิดแจ้งเตือน Telegram</label>
+
+        <div class="tabs-bar" style="margin-bottom: 14px">
+          <button v-if="hasRole('admin')" type="button" class="tab-btn" :class="{ active: settingsTab === 'alerts' }" @click="settingsTab = 'alerts'">
+            <Settings :size="14" style="vertical-align: middle; margin-right: 4px" />{{ t.settings.tabAlerts }}
+          </button>
+          <button type="button" class="tab-btn" :class="{ active: settingsTab === 'changelog' }" @click="settingsTab = 'changelog'">
+            <History :size="14" style="vertical-align: middle; margin-right: 4px" />{{ t.settings.tabChangelog }}
+          </button>
+          <button type="button" class="tab-btn" :class="{ active: settingsTab === 'about' }" @click="settingsTab = 'about'">
+            <Info :size="14" style="vertical-align: middle; margin-right: 4px" />{{ t.settings.tabAbout }}
+          </button>
         </div>
-        <div class="field-group">
-          <label class="field-label">Telegram Bot Token</label>
-          <input v-model="alertSettings.telegramBotToken" type="text" class="field-input" />
-        </div>
-        <div class="field-group">
-          <label class="field-label">Telegram Chat ID</label>
-          <input v-model="alertSettings.telegramChatId" type="text" class="field-input" />
-        </div>
-        <div class="field-group">
-          <label><input v-model="alertSettings.lineEnabled" type="checkbox" /> เปิดแจ้งเตือน LINE Notify</label>
-        </div>
-        <div class="field-group">
-          <label class="field-label">LINE Token</label>
-          <input v-model="alertSettings.lineNotifyToken" type="text" class="field-input" />
-        </div>
-        <div style="display: flex; gap: 8px">
-          <button type="button" class="btn-secondary" @click="sendTestAlert">{{ t.testAlert }}</button>
-          <button type="button" class="btn-primary" @click="saveAlertSettings">{{ t.save }}</button>
+
+        <div style="overflow-y: auto; flex: 1; padding-right: 2px">
+          <!-- Alerts Tab -->
+          <div v-if="settingsTab === 'alerts' && hasRole('admin')">
+            <div class="field-group">
+              <label><input v-model="alertSettings.telegramEnabled" type="checkbox" /> เปิดแจ้งเตือน Telegram</label>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Telegram Bot Token</label>
+              <input v-model="alertSettings.telegramBotToken" type="text" class="field-input" />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Telegram Chat ID</label>
+              <input v-model="alertSettings.telegramChatId" type="text" class="field-input" />
+            </div>
+            <div class="field-group">
+              <label><input v-model="alertSettings.lineEnabled" type="checkbox" /> เปิดแจ้งเตือน LINE Notify</label>
+            </div>
+            <div class="field-group">
+              <label class="field-label">LINE Token</label>
+              <input v-model="alertSettings.lineNotifyToken" type="text" class="field-input" />
+            </div>
+            <div style="display: flex; gap: 8px; margin-top: 8px">
+              <button type="button" class="btn-secondary" @click="sendTestAlert">{{ t.testAlert }}</button>
+              <button type="button" class="btn-primary" @click="saveAlertSettings">{{ t.save }}</button>
+            </div>
+          </div>
+
+          <!-- Changelog Tab -->
+          <div v-else-if="settingsTab === 'changelog'" style="display: flex; flex-direction: column; gap: 12px">
+            <div
+              v-for="entry in CHANGELOG"
+              :key="entry.version"
+              style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; background: #f8fafc"
+            >
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px">
+                <span class="status-badge" :class="entry.tag === 'Latest' ? 'badge-blue' : 'badge-teal'" style="font-weight: 700">
+                  {{ entry.version }}
+                </span>
+                <span v-if="entry.tag === 'Latest'" class="status-badge badge-green">{{ entry.tag }}</span>
+                <span style="font-size: 12px; color: #64748b; margin-left: auto">{{ entry.date }}</span>
+              </div>
+              <div style="font-weight: 700; font-size: 14px; color: #0f172a; margin-bottom: 6px">
+                {{ entry.title[currentLang] || entry.title.en }}
+              </div>
+              <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #334155; display: flex; flex-direction: column; gap: 4px">
+                <li v-for="(h, idx) in (entry.highlights[currentLang] || entry.highlights.en)" :key="idx">{{ h }}</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- About Tab -->
+          <div v-else>
+            <div style="border-radius: 14px; padding: 16px; margin-bottom: 14px; color: #fff; background: linear-gradient(135deg, #0f172a 0%, #0d9488 55%, #2563eb 100%)">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
+                <div style="font-size: 20px; font-weight: 800">{{ APP_INFO.name }}</div>
+                <span style="background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 13px">
+                  {{ APP_INFO.version }}
+                </span>
+              </div>
+              <div style="font-size: 13px; opacity: 0.9; margin-top: 4px">{{ t.brandSub }}</div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px">
+              <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px">
+                <div style="font-size: 12px; color: #64748b">{{ t.settings.version }}</div>
+                <div style="font-weight: 700; margin-top: 2px">{{ APP_INFO.version }}</div>
+              </div>
+              <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px">
+                <div style="font-size: 12px; color: #64748b">{{ t.settings.releaseDate }}</div>
+                <div style="font-weight: 700; margin-top: 2px">{{ APP_INFO.releaseDate }}</div>
+              </div>
+              <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px">
+                <div style="font-size: 12px; color: #64748b">{{ t.settings.systemStatus }}</div>
+                <div style="margin-top: 4px">
+                  <span class="status-badge" :class="healthInfo.db?.ok ? 'badge-green' : 'badge-red'">
+                    {{ healthInfo.db?.ok ? t.settings.dbOnline : t.settings.dbOffline }}
+                  </span>
+                </div>
+              </div>
+              <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px">
+                <div style="font-size: 12px; color: #64748b">{{ t.settings.currentUser }}</div>
+                <div style="font-weight: 700; margin-top: 2px">{{ authState.user?.display_name }} (@{{ authState.user?.username }})</div>
+              </div>
+            </div>
+
+            <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px">
+              <div style="font-size: 12px; color: #64748b; margin-bottom: 4px">{{ t.settings.activeRoles }}</div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                <span v-for="rc in (authState.user?.roles || [])" :key="rc" class="status-badge badge-blue">{{ rc }}</span>
+              </div>
+            </div>
+
+            <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px">
+              <div style="font-size: 12px; color: #64748b">{{ t.settings.techStack }}</div>
+              <div style="font-size: 13px; font-weight: 600; margin-top: 2px">{{ APP_INFO.stack }}</div>
+            </div>
+
+            <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px">
+              <div style="font-size: 12px; color: #64748b">{{ t.settings.repository }}</div>
+              <a :href="APP_INFO.repoUrl" target="_blank" rel="noopener noreferrer" style="font-size: 13px; font-weight: 600; color: #2563eb; word-break: break-all">
+                {{ APP_INFO.repoUrl }}
+              </a>
+            </div>
+          </div>
         </div>
       </div>
     </div>
