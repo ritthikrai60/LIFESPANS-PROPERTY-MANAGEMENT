@@ -150,7 +150,13 @@ const MESSAGES = {
       roomSearchPh: 'ค้นหาเลขห้อง / ชื่อห้อง...', todayRounds: 'วันนี้', roundsUnit: 'รอบ',
       backRooms: 'กลับรายการห้อง', selectAll: 'เลือกทั้งหมด', photoReqWarn: 'จำเป็นต้องถ่ายรูปยืนยันก่อนบันทึก',
       submitBtn: 'บันทึกการตรวจ', reportBtn: 'แจ้งซ่อมจุดนี้', printQrBtn: 'พิมพ์สติกเกอร์ QR',
-      verifyPass: 'ตรวจผ่าน', verifyReject: 'ตีกลับ', verified: 'ตรวจผ่านแล้ว', rejected: 'ตีกลับ'
+      verifyPass: 'ตรวจผ่าน', verifyReject: 'ตีกลับ', verified: 'ตรวจผ่านแล้ว', rejected: 'ตีกลับ',
+      tabSetup: 'ตั้งค่าโครงสร้าง', setupFloors: 'ชั้น', setupRooms: 'ห้อง & QR', setupTemplates: 'เทมเพลต / ช่วงเวลา',
+      addFloor: 'เพิ่มชั้น', editFloor: 'แก้ไขชั้น', addRoom: 'เพิ่มห้อง', editRoom: 'แก้ไขห้อง',
+      regenQr: 'สร้าง QR ใหม่', addTemplate: 'เพิ่มเทมเพลต', photoRequired: 'บังคับถ่ายรูป',
+      timeSlots: 'ช่วงเวลาส่งงาน', addSlot: 'เพิ่มช่วงเวลา', timeFrom: 'เริ่ม', timeTo: 'สิ้นสุด',
+      cloneSlot: 'คัดลอกไปยังเทมเพลตอื่น', checklistItems: 'หัวข้อตรวจ', addItem: 'เพิ่มหัวข้อตรวจ',
+      allSlots: 'ทุกช่วงเวลา', sortOrder: 'ลำดับ', deleteConfirm: 'ยืนยันการลบรายการนี้?'
     },
     ppr: {
       units: 'อุปกรณ์ทั้งหมด', plans: 'แผนบำรุงรักษา', overdue: 'เกินกำหนด (Overdue)', openOrders: 'ใบสั่งงานเปิดอยู่',
@@ -172,7 +178,14 @@ const MESSAGES = {
       tabStaff: 'บุคลากร', tabAccounts: 'บัญชีผู้ใช้ & RBAC', tabDepts: 'แผนก', tabObjects: 'อาคาร/วิลล่า',
       searchPh: 'ค้นหาชื่อ / แผนก / เบอร์...', addBtn: 'เพิ่มพนักงาน',
       resetPwBtn: 'รีเซ็ตรหัสผ่าน', resetPwTitle: 'รีเซ็ตรหัสผ่านบัญชี', newPwPh: 'รหัสผ่านใหม่อย่างน้อย 6 ตัวอักษร',
-      active: 'ใช้งานอยู่', disabled: 'ปิดใช้งาน'
+      active: 'ใช้งานอยู่', disabled: 'ปิดใช้งาน',
+      tabPositions: 'ตำแหน่ง', allDepts: 'ทุกแผนก', allPositions: 'ทุกตำแหน่ง', allStatuses: 'ทุกสถานะบัญชี',
+      allRoles: 'ทุกสิทธิ์', statusHasAccount: 'มีบัญชีแล้ว', statusNoAccount: 'ยังไม่มีบัญชี', statusDisabled: 'บัญชีถูกปิด',
+      clearFilters: 'ล้างตัวกรอง', showingCount: 'แสดง', editStaff: 'แก้ไขพนักงาน',
+      createAccount: 'สร้างบัญชี', manageAccount: 'จัดการบัญชี', genPassword: 'สุ่มรหัส',
+      copyCreds: 'คัดลอก User/Pass', copied: 'คัดลอกแล้ว', rolePreset: 'ชุดสิทธิ์ด่วน',
+      mustChangePw: 'บังคับเปลี่ยนรหัสผ่านเมื่อล็อกอิน', addDept: 'เพิ่มแผนก', addPos: 'เพิ่มตำแหน่ง',
+      addObj: 'เพิ่มอาคาร/วิลล่า', deleteBtn: 'ลบ', editBtn: 'แก้ไข'
     },
     roleModes: {
       admin: 'ผู้บริหาร (Command Center)',
@@ -290,7 +303,13 @@ const MESSAGES = {
       roomSearchPh: 'Search room # or name...', todayRounds: 'Today', roundsUnit: 'rounds',
       backRooms: 'Back to Rooms', selectAll: 'Select All', photoReqWarn: 'Photo proof is required before submitting',
       submitBtn: 'Submit Inspection', reportBtn: 'Report Repair', printQrBtn: 'Print QR Stickers',
-      verifyPass: 'Verify OK', verifyReject: 'Reject', verified: 'Verified', rejected: 'Rejected'
+      verifyPass: 'Verify OK', verifyReject: 'Reject', verified: 'Verified', rejected: 'Rejected',
+      tabSetup: 'Setup', setupFloors: 'Floors', setupRooms: 'Rooms & QR', setupTemplates: 'Templates / Time Slots',
+      addFloor: 'Add Floor', editFloor: 'Edit Floor', addRoom: 'Add Room', editRoom: 'Edit Room',
+      regenQr: 'Regenerate QR', addTemplate: 'Add Template', photoRequired: 'Photo required',
+      timeSlots: 'Time Slots', addSlot: 'Add Slot', timeFrom: 'From', timeTo: 'To',
+      cloneSlot: 'Clone to Template', checklistItems: 'Checklist Items', addItem: 'Add Item',
+      allSlots: 'All Slots', sortOrder: 'Order', deleteConfirm: 'Confirm delete this item?'
     },
     ppr: {
       units: 'Equipment Units', plans: 'Maintenance Plans', overdue: 'Overdue', openOrders: 'Open Work Orders',
@@ -312,7 +331,14 @@ const MESSAGES = {
       tabStaff: 'Staff', tabAccounts: 'Accounts & RBAC', tabDepts: 'Departments', tabObjects: 'Buildings / Villas',
       searchPh: 'Search name / dept / phone...', addBtn: 'Add Staff',
       resetPwBtn: 'Reset Password', resetPwTitle: 'Reset Account Password', newPwPh: 'New password (min 6 chars)',
-      active: 'Active', disabled: 'Disabled'
+      active: 'Active', disabled: 'Disabled',
+      tabPositions: 'Positions', allDepts: 'All Departments', allPositions: 'All Positions', allStatuses: 'All Account Statuses',
+      allRoles: 'All Roles', statusHasAccount: 'Has Account', statusNoAccount: 'No Account', statusDisabled: 'Disabled',
+      clearFilters: 'Clear Filters', showingCount: 'Showing', editStaff: 'Edit Staff',
+      createAccount: 'Create Account', manageAccount: 'Manage Account', genPassword: 'Generate',
+      copyCreds: 'Copy User/Pass', copied: 'Copied', rolePreset: 'Quick Role Preset',
+      mustChangePw: 'Require password change on login', addDept: 'Add Department', addPos: 'Add Position',
+      addObj: 'Add Building/Villa', deleteBtn: 'Delete', editBtn: 'Edit'
     },
     roleModes: {
       admin: 'Executive (Command Center)',
@@ -430,7 +456,13 @@ const MESSAGES = {
       roomSearchPh: 'Поиск номера/названия...', todayRounds: 'Сегодня', roundsUnit: 'обх.',
       backRooms: 'К списку помещений', selectAll: 'Выбрать все', photoReqWarn: 'Необходимо приложить фото перед отправкой',
       submitBtn: 'Сохранить обход', reportBtn: 'Заявка на ремонт', printQrBtn: 'Печать QR-наклеек',
-      verifyPass: 'Принято', verifyReject: 'Отклонить', verified: 'Проверено', rejected: 'Отклонено'
+      verifyPass: 'Принято', verifyReject: 'Отклонить', verified: 'Проверено', rejected: 'Отклонено',
+      tabSetup: 'Настройка', setupFloors: 'Этажи', setupRooms: 'Помещения и QR', setupTemplates: 'Шаблоны / Слоты',
+      addFloor: 'Добавить этаж', editFloor: 'Изменить этаж', addRoom: 'Добавить помещение', editRoom: 'Изменить помещение',
+      regenQr: 'Новый QR', addTemplate: 'Добавить шаблон', photoRequired: 'Обязательное фото',
+      timeSlots: 'Временные слоты', addSlot: 'Добавить слот', timeFrom: 'С', timeTo: 'До',
+      cloneSlot: 'Копировать в шаблон', checklistItems: 'Пункты проверки', addItem: 'Добавить пункт',
+      allSlots: 'Все слоты', sortOrder: 'Порядок', deleteConfirm: 'Подтвердить удаление?'
     },
     ppr: {
       units: 'Оборудование', plans: 'Планы ТО', overdue: 'Просрочено', openOrders: 'Открытые наряды',
@@ -452,7 +484,14 @@ const MESSAGES = {
       tabStaff: 'Сотрудники', tabAccounts: 'Учётные записи и права', tabDepts: 'Отделы', tabObjects: 'Объекты',
       searchPh: 'Поиск имени / отдела / тел...', addBtn: 'Добавить сотрудника',
       resetPwBtn: 'Сбросить пароль', resetPwTitle: 'Сброс пароля аккаунта', newPwPh: 'Новый пароль (мин. 6 символов)',
-      active: 'Активен', disabled: 'Отключён'
+      active: 'Активен', disabled: 'Отключён',
+      tabPositions: 'Должности', allDepts: 'Все отделы', allPositions: 'Все должности', allStatuses: 'Все статусы',
+      allRoles: 'Все роли', statusHasAccount: 'Есть аккаунт', statusNoAccount: 'Без аккаунта', statusDisabled: 'Отключён',
+      clearFilters: 'Сбросить фильтры', showingCount: 'Показано', editStaff: 'Редактировать',
+      createAccount: 'Создать аккаунт', manageAccount: 'Аккаунт', genPassword: 'Сгенерировать',
+      copyCreds: 'Копировать логин/пароль', copied: 'Скопировано', rolePreset: 'Быстрые роли',
+      mustChangePw: 'Сменить пароль при входе', addDept: 'Добавить отдел', addPos: 'Добавить должность',
+      addObj: 'Добавить объект', deleteBtn: 'Удалить', editBtn: 'Изменить'
     },
     roleModes: {
       admin: 'Руководитель (Центр управления)',

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import QRCode from 'qrcode'
-import { QrCode, Camera, AlertTriangle, CheckCircle2, ArrowLeft, X, Printer } from 'lucide-vue-next'
+import { QrCode, Camera, AlertTriangle, CheckCircle2, ArrowLeft, X, Printer, Plus, Pencil, Trash2, RefreshCw, Copy } from 'lucide-vue-next'
 import { apiRequest } from '../api/client.js'
 import { authState } from '../stores/auth.js'
 import { pickI18n, t, currentLang } from '../i18n/index.js'
@@ -9,6 +9,11 @@ import { processPhotoWithWatermark } from '../utils/watermark.js'
 import { enqueueAction, isOnline } from '../utils/offlineQueue.js'
 
 const props = defineProps({ qrTrigger: { type: Number, default: 0 } })
+
+const canManage = computed(() => {
+  const roles = authState.user?.roles || []
+  return roles.includes('admin') || roles.includes('inspections')
+})
 
 const showCameraModal = ref(false)
 const cameraError = ref('')
@@ -69,11 +74,12 @@ function closeCameraScanner() {
 onUnmounted(closeCameraScanner)
 watch(() => props.qrTrigger, (v) => { if (v > 0) openCameraScanner() })
 
-const subTab = ref('inspect') // 'inspect' | 'heatmap' | 'journal' | 'rooms'
-const boot = ref({ floors: [], zones: [], templates: [], slots: [], rooms: [] })
+const subTab = ref('inspect') // 'inspect' | 'heatmap' | 'journal' | 'rooms' | 'setup'
+const boot = ref({ floors: [], zones: [], templates: [], slots: [], items: [], rooms: [] })
 const floorFilter = ref('')
 const roomSearch = ref('')
 const qrInput = ref('')
+const heatmapSlotFilter = ref('')
 
 const activeRoom = ref(null)
 const roomTemplate = ref(null)
@@ -102,9 +108,35 @@ const generatingStickers = ref(false)
 // 1-Click Repair Modal directly from a checklist item
 const repairModal = ref({ open: false, subject: '', exact_location: '', room_code: '' })
 
+// ==================== SETUP CRUD STATE ====================
+const setupTab = ref('floors') // 'floors' | 'rooms' | 'templates'
+const setupError = ref('')
+const setupMsg = ref('')
+const selectedTemplateCode = ref('')
+const selectedSetupSlotCode = ref('')
+const setupRoomFloor = ref('')
+const setupRoomSearch = ref('')
+
+// Floor modal
+const floorModal = ref({ open: false, id: null, name_th: '', name_en: '', name_ru: '', sort_order: 0 })
+// Room modal
+const roomModal = ref({ open: false, id: null, room_number: '', name_th: '', name_en: '', name_ru: '', floor_code: '', template_code: '', notes: '' })
+// Template modal
+const tplModal = ref({ open: false, id: null, name_th: '', name_en: '', name_ru: '', photo_required: false, notes: '', sort_order: 0 })
+// Slot modal
+const slotModal = ref({ open: false, id: null, template_code: '', name_th: '', name_en: '', name_ru: '', time_from: '', time_to: '', sort_order: 0 })
+// Clone slot modal
+const cloneModal = ref({ open: false, source_slot_code: '', source_name: '', target_template_code: '' })
+// Item modal
+const itemModal = ref({ open: false, id: null, template_code: '', slot_code: '', name_th: '', name_en: '', name_ru: '', group_name: '', sort_order: 0 })
+
 async function loadBootstrap() {
-  const res = await apiRequest('/api/checklists/bootstrap')
-  boot.value = res
+  const qs = heatmapSlotFilter.value ? `?slot_code=${encodeURIComponent(heatmapSlotFilter.value)}` : ''
+  const res = await apiRequest(`/api/checklists/bootstrap${qs}`)
+  boot.value = { items: [], ...res }
+  if (!selectedTemplateCode.value && boot.value.templates?.length) {
+    selectedTemplateCode.value = boot.value.templates[0].external_code
+  }
 }
 
 async function loadJournal() {
@@ -118,6 +150,17 @@ onMounted(() => {
   loadJournal()
 })
 
+function flashSetup(msg, isError = false) {
+  if (isError) {
+    setupError.value = msg
+    setupMsg.value = ''
+  } else {
+    setupMsg.value = msg
+    setupError.value = ''
+    setTimeout(() => { setupMsg.value = '' }, 2500)
+  }
+}
+
 const filteredRooms = computed(() => {
   const q = roomSearch.value.trim().toLowerCase()
   return (boot.value.rooms || []).filter((r) => {
@@ -127,6 +170,65 @@ const filteredRooms = computed(() => {
     return nameStr.includes(q)
   })
 })
+
+const setupFilteredRooms = computed(() => {
+  const q = setupRoomSearch.value.trim().toLowerCase()
+  return (boot.value.rooms || []).filter((r) => {
+    if (setupRoomFloor.value && r.floor_code !== setupRoomFloor.value) return false
+    if (!q) return true
+    return `${r.room_number} ${r.name} ${pickI18n(r.name_i18n, '')} ${r.qr_token || ''}`.toLowerCase().includes(q)
+  })
+})
+
+const floorRoomCounts = computed(() => {
+  const map = new Map()
+  for (const r of boot.value.rooms || []) {
+    if (!r.floor_code) continue
+    map.set(r.floor_code, (map.get(r.floor_code) || 0) + 1)
+  }
+  return map
+})
+
+const floorNameByCode = computed(() => {
+  const map = new Map()
+  for (const f of boot.value.floors || []) map.set(f.external_code, pickI18n(f.name_i18n, f.name))
+  return map
+})
+
+const tplNameByCode = computed(() => {
+  const map = new Map()
+  for (const tp of boot.value.templates || []) map.set(tp.external_code, pickI18n(tp.name_i18n, tp.name))
+  return map
+})
+
+const uniqueSlotsForHeatmap = computed(() => {
+  const seen = new Set()
+  const out = []
+  for (const s of boot.value.slots || []) {
+    if (seen.has(s.external_code)) continue
+    seen.add(s.external_code)
+    out.push(s)
+  }
+  return out
+})
+
+const selectedTemplateObj = computed(() =>
+  (boot.value.templates || []).find((tp) => tp.external_code === selectedTemplateCode.value) || null
+)
+
+const templateSlots = computed(() =>
+  (boot.value.slots || []).filter((s) => s.template_code === selectedTemplateCode.value)
+)
+
+const templateItems = computed(() => {
+  const all = (boot.value.items || []).filter((i) => i.template_code === selectedTemplateCode.value)
+  if (!selectedSetupSlotCode.value) return all
+  return all.filter((i) => i.slot_code === selectedSetupSlotCode.value)
+})
+
+function slotItemCount(slotCode) {
+  return (boot.value.items || []).filter((i) => i.slot_code === slotCode).length
+}
 
 const heatmapByFloor = computed(() => {
   const floorMap = new Map()
@@ -194,9 +296,7 @@ async function handlePhoto(evt) {
       photos.value.push(up.url)
       return
     }
-  } catch {
-    // fallback to dataUrl when offline
-  }
+  } catch {}
   photos.value.push(dataUrl)
 }
 
@@ -274,11 +374,14 @@ async function verifyRound(roundId, mode = 'ok') {
   await loadJournal()
 }
 
-async function openStickerSheet() {
+async function openStickerSheet(specificRooms = null) {
   generatingStickers.value = true
   showStickerSheet.value = true
   try {
-    const targetRooms = (filteredRooms.value.length ? filteredRooms.value : boot.value.rooms).slice(0, 60)
+    const base = Array.isArray(specificRooms)
+      ? specificRooms
+      : (filteredRooms.value.length ? filteredRooms.value : boot.value.rooms)
+    const targetRooms = base.slice(0, 60)
     const generated = await Promise.all(
       targetRooms.map(async (r) => {
         const token = r.qr_token || r.external_code
@@ -301,6 +404,347 @@ async function openStickerSheet() {
 function printStickers() {
   window.print()
 }
+
+// ==================== FLOORS CRUD HANDLERS ====================
+function openFloorModal(f = null) {
+  if (f) {
+    floorModal.value = {
+      open: true,
+      id: f.id,
+      name_th: f.name_i18n?.th || f.name || '',
+      name_en: f.name_i18n?.en || f.name || '',
+      name_ru: f.name_i18n?.ru || f.name || '',
+      sort_order: f.sort_order ?? 0
+    }
+  } else {
+    floorModal.value = { open: true, id: null, name_th: '', name_en: '', name_ru: '', sort_order: (boot.value.floors?.length || 0) + 1 }
+  }
+}
+
+async function saveFloor() {
+  try {
+    const payload = {
+      name: floorModal.value.name_th || floorModal.value.name_en || floorModal.value.name_ru,
+      name_th: floorModal.value.name_th,
+      name_en: floorModal.value.name_en,
+      name_ru: floorModal.value.name_ru,
+      sort_order: Number(floorModal.value.sort_order || 0)
+    }
+    if (floorModal.value.id) {
+      await apiRequest(`/api/checklists/floors/${floorModal.value.id}`, { method: 'PATCH', body: payload })
+    } else {
+      await apiRequest('/api/checklists/floors', { method: 'POST', body: payload })
+    }
+    floorModal.value.open = false
+    await loadBootstrap()
+    flashSetup('✅ Saved')
+  } catch (err) {
+    flashSetup(err.message || 'Save failed', true)
+  }
+}
+
+async function deleteFloor(f) {
+  const cnt = floorRoomCounts.value.get(f.external_code) || 0
+  const msg = cnt > 0
+    ? `${t.value.checklists.deleteConfirm} (${cnt} rooms will be unlinked)`
+    : t.value.checklists.deleteConfirm
+  if (!confirm(msg)) return
+  try {
+    const qs = cnt > 0 ? '?force=true' : ''
+    await apiRequest(`/api/checklists/floors/${f.id}${qs}`, { method: 'DELETE' })
+    await loadBootstrap()
+    flashSetup('✅ Deleted')
+  } catch (err) {
+    flashSetup(err.message || 'Delete failed', true)
+  }
+}
+
+// ==================== ROOMS CRUD HANDLERS ====================
+function openRoomModal(r = null) {
+  if (r) {
+    roomModal.value = {
+      open: true,
+      id: r.id,
+      room_number: r.room_number || '',
+      name_th: r.name_i18n?.th || r.name || '',
+      name_en: r.name_i18n?.en || r.name || '',
+      name_ru: r.name_i18n?.ru || r.name || '',
+      floor_code: r.floor_code || '',
+      template_code: r.template_code || '',
+      notes: r.notes || ''
+    }
+  } else {
+    roomModal.value = {
+      open: true,
+      id: null,
+      room_number: '',
+      name_th: '',
+      name_en: '',
+      name_ru: '',
+      floor_code: setupRoomFloor.value || boot.value.floors?.[0]?.external_code || '',
+      template_code: boot.value.templates?.[0]?.external_code || '',
+      notes: ''
+    }
+  }
+}
+
+async function saveRoom() {
+  try {
+    const payload = {
+      room_number: roomModal.value.room_number,
+      name: roomModal.value.name_th || roomModal.value.name_en || roomModal.value.name_ru,
+      name_th: roomModal.value.name_th,
+      name_en: roomModal.value.name_en,
+      name_ru: roomModal.value.name_ru,
+      floor_code: roomModal.value.floor_code,
+      template_code: roomModal.value.template_code,
+      notes: roomModal.value.notes
+    }
+    if (roomModal.value.id) {
+      await apiRequest(`/api/checklists/rooms/${roomModal.value.id}`, { method: 'PATCH', body: payload })
+    } else {
+      await apiRequest('/api/checklists/rooms', { method: 'POST', body: payload })
+    }
+    roomModal.value.open = false
+    await loadBootstrap()
+    flashSetup('✅ Saved')
+  } catch (err) {
+    flashSetup(err.message || 'Save failed', true)
+  }
+}
+
+async function regenRoomQr(r) {
+  try {
+    await apiRequest(`/api/checklists/rooms/${r.id}/regenerate-qr`, { method: 'POST', body: {} })
+    await loadBootstrap()
+    flashSetup('✅ QR Regenerated')
+  } catch (err) {
+    flashSetup(err.message || 'Failed', true)
+  }
+}
+
+async function deleteRoom(r) {
+  if (!confirm(t.value.checklists.deleteConfirm)) return
+  try {
+    await apiRequest(`/api/checklists/rooms/${r.id}`, { method: 'DELETE' })
+    await loadBootstrap()
+    flashSetup('✅ Deleted')
+  } catch (err) {
+    flashSetup(err.message || 'Delete failed', true)
+  }
+}
+
+// ==================== TEMPLATES / SLOTS / ITEMS CRUD ====================
+function openTplModal(tp = null) {
+  if (tp) {
+    tplModal.value = {
+      open: true,
+      id: tp.id,
+      name_th: tp.name_i18n?.th || tp.name || '',
+      name_en: tp.name_i18n?.en || tp.name || '',
+      name_ru: tp.name_i18n?.ru || tp.name || '',
+      photo_required: Boolean(tp.photo_required),
+      notes: tp.notes || '',
+      sort_order: tp.sort_order ?? 0
+    }
+  } else {
+    tplModal.value = { open: true, id: null, name_th: '', name_en: '', name_ru: '', photo_required: false, notes: '', sort_order: (boot.value.templates?.length || 0) + 1 }
+  }
+}
+
+async function saveTemplate() {
+  try {
+    const payload = {
+      name: tplModal.value.name_th || tplModal.value.name_en || tplModal.value.name_ru,
+      name_th: tplModal.value.name_th,
+      name_en: tplModal.value.name_en,
+      name_ru: tplModal.value.name_ru,
+      photo_required: tplModal.value.photo_required,
+      notes: tplModal.value.notes,
+      sort_order: Number(tplModal.value.sort_order || 0)
+    }
+    if (tplModal.value.id) {
+      await apiRequest(`/api/checklists/templates/${tplModal.value.id}`, { method: 'PATCH', body: payload })
+    } else {
+      const res = await apiRequest('/api/checklists/templates', { method: 'POST', body: payload })
+      if (res.item?.external_code) selectedTemplateCode.value = res.item.external_code
+    }
+    tplModal.value.open = false
+    await loadBootstrap()
+    flashSetup('✅ Saved')
+  } catch (err) {
+    flashSetup(err.message || 'Save failed', true)
+  }
+}
+
+async function deleteTemplate(tp) {
+  if (!confirm(`${t.value.checklists.deleteConfirm} (slots & items inside will be deleted)`)) return
+  try {
+    await apiRequest(`/api/checklists/templates/${tp.id}?force=true`, { method: 'DELETE' })
+    selectedTemplateCode.value = ''
+    selectedSetupSlotCode.value = ''
+    await loadBootstrap()
+    flashSetup('✅ Deleted')
+  } catch (err) {
+    flashSetup(err.message || 'Delete failed', true)
+  }
+}
+
+function openSlotModal(s = null) {
+  if (s) {
+    slotModal.value = {
+      open: true,
+      id: s.id,
+      template_code: s.template_code,
+      name_th: s.name_i18n?.th || s.name || '',
+      name_en: s.name_i18n?.en || s.name || '',
+      name_ru: s.name_i18n?.ru || s.name || '',
+      time_from: s.time_from || '',
+      time_to: s.time_to || '',
+      sort_order: s.sort_order ?? 0
+    }
+  } else {
+    slotModal.value = {
+      open: true,
+      id: null,
+      template_code: selectedTemplateCode.value,
+      name_th: '',
+      name_en: '',
+      name_ru: '',
+      time_from: '08:00',
+      time_to: '10:00',
+      sort_order: (templateSlots.value?.length || 0) + 1
+    }
+  }
+}
+
+async function saveSlot() {
+  try {
+    const payload = {
+      template_code: slotModal.value.template_code,
+      name: slotModal.value.name_th || slotModal.value.name_en || slotModal.value.name_ru,
+      name_th: slotModal.value.name_th,
+      name_en: slotModal.value.name_en,
+      name_ru: slotModal.value.name_ru,
+      time_from: slotModal.value.time_from,
+      time_to: slotModal.value.time_to,
+      sort_order: Number(slotModal.value.sort_order || 0)
+    }
+    if (slotModal.value.id) {
+      await apiRequest(`/api/checklists/slots/${slotModal.value.id}`, { method: 'PATCH', body: payload })
+    } else {
+      await apiRequest('/api/checklists/slots', { method: 'POST', body: payload })
+    }
+    slotModal.value.open = false
+    await loadBootstrap()
+    flashSetup('✅ Saved')
+  } catch (err) {
+    flashSetup(err.message || 'Save failed', true)
+  }
+}
+
+async function deleteSlot(s) {
+  if (!confirm(t.value.checklists.deleteConfirm)) return
+  try {
+    await apiRequest(`/api/checklists/slots/${s.id}`, { method: 'DELETE' })
+    if (selectedSetupSlotCode.value === s.external_code) selectedSetupSlotCode.value = ''
+    await loadBootstrap()
+    flashSetup('✅ Deleted')
+  } catch (err) {
+    flashSetup(err.message || 'Delete failed', true)
+  }
+}
+
+function openCloneModal(s) {
+  const other = (boot.value.templates || []).find((tp) => tp.external_code !== s.template_code)
+  cloneModal.value = {
+    open: true,
+    source_slot_code: s.external_code,
+    source_name: pickI18n(s.name_i18n, s.name),
+    target_template_code: other?.external_code || s.template_code
+  }
+}
+
+async function submitCloneSlot() {
+  try {
+    await apiRequest('/api/checklists/slots/clone', {
+      method: 'POST',
+      body: {
+        source_slot_code: cloneModal.value.source_slot_code,
+        target_template_code: cloneModal.value.target_template_code
+      }
+    })
+    cloneModal.value.open = false
+    await loadBootstrap()
+    flashSetup('✅ Cloned')
+  } catch (err) {
+    flashSetup(err.message || 'Clone failed', true)
+  }
+}
+
+function openItemModal(it = null) {
+  if (it) {
+    itemModal.value = {
+      open: true,
+      id: it.id,
+      template_code: it.template_code,
+      slot_code: it.slot_code || '',
+      name_th: it.name_i18n?.th || it.name || '',
+      name_en: it.name_i18n?.en || it.name || '',
+      name_ru: it.name_i18n?.ru || it.name || '',
+      group_name: it.group_name || '',
+      sort_order: it.sort_order ?? 0
+    }
+  } else {
+    itemModal.value = {
+      open: true,
+      id: null,
+      template_code: selectedTemplateCode.value,
+      slot_code: selectedSetupSlotCode.value || templateSlots.value?.[0]?.external_code || '',
+      name_th: '',
+      name_en: '',
+      name_ru: '',
+      group_name: '',
+      sort_order: (templateItems.value?.length || 0) + 1
+    }
+  }
+}
+
+async function saveItem() {
+  try {
+    const payload = {
+      template_code: itemModal.value.template_code,
+      slot_code: itemModal.value.slot_code,
+      name: itemModal.value.name_th || itemModal.value.name_en || itemModal.value.name_ru,
+      name_th: itemModal.value.name_th,
+      name_en: itemModal.value.name_en,
+      name_ru: itemModal.value.name_ru,
+      group_name: itemModal.value.group_name,
+      sort_order: Number(itemModal.value.sort_order || 0)
+    }
+    if (itemModal.value.id) {
+      await apiRequest(`/api/checklists/items/${itemModal.value.id}`, { method: 'PATCH', body: payload })
+    } else {
+      await apiRequest('/api/checklists/items', { method: 'POST', body: payload })
+    }
+    itemModal.value.open = false
+    await loadBootstrap()
+    flashSetup('✅ Saved')
+  } catch (err) {
+    flashSetup(err.message || 'Save failed', true)
+  }
+}
+
+async function deleteItem(it) {
+  if (!confirm(t.value.checklists.deleteConfirm)) return
+  try {
+    await apiRequest(`/api/checklists/items/${it.id}`, { method: 'DELETE' })
+    await loadBootstrap()
+    flashSetup('✅ Deleted')
+  } catch (err) {
+    flashSetup(err.message || 'Delete failed', true)
+  }
+}
 </script>
 
 <template>
@@ -310,6 +754,7 @@ function printStickers() {
       <button type="button" class="tab-btn" :class="{ active: subTab === 'heatmap' }" @click="subTab = 'heatmap'">{{ t.checklists.tabHeatmap }} ({{ boot.rooms.length }})</button>
       <button type="button" class="tab-btn" :class="{ active: subTab === 'journal' }" @click="subTab = 'journal'; loadJournal()">{{ t.checklists.tabJournal }} ({{ journalStats.rounds_today }})</button>
       <button type="button" class="tab-btn" :class="{ active: subTab === 'rooms' }" @click="subTab = 'rooms'">{{ t.checklists.tabRooms }}</button>
+      <button v-if="canManage" type="button" class="tab-btn" :class="{ active: subTab === 'setup' }" @click="subTab = 'setup'">⚙️ {{ t.checklists.tabSetup }}</button>
     </div>
 
     <!-- TAB 1: Inspect / QR -->
@@ -383,6 +828,7 @@ function printStickers() {
             @click="selectedSlotCode = s.external_code"
           >
             {{ pickI18n(s.name_i18n, s.name) }}
+            <span v-if="s.time_from || s.time_to" style="opacity: .75; font-size: 11px"> ({{ s.time_from }}–{{ s.time_to }})</span>
           </button>
         </div>
 
@@ -439,8 +885,21 @@ function printStickers() {
       </div>
     </div>
 
-    <!-- TAB 2: Live Coverage Heatmap -->
+    <!-- TAB 2: Slot-Aware Live Coverage Heatmap -->
     <div v-else-if="subTab === 'heatmap'">
+      <div class="surface-card" style="padding: 12px 16px; margin-bottom: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+        <label style="font-size: 13px; font-weight: 600">{{ t.checklists.timeSlots }}:</label>
+        <select v-model="heatmapSlotFilter" class="lang-select" @change="loadBootstrap">
+          <option value="">{{ t.checklists.allSlots }}</option>
+          <option v-for="s in uniqueSlotsForHeatmap" :key="s.external_code" :value="s.external_code">
+            {{ pickI18n(s.name_i18n, s.name) }}{{ s.time_from ? ` (${s.time_from}–${s.time_to})` : '' }}
+          </option>
+        </select>
+        <span class="status-badge done">Done</span>
+        <span class="status-badge partial">Partial</span>
+        <span class="status-badge">Pending</span>
+      </div>
+
       <div v-for="grp in heatmapByFloor" :key="grp.floor.external_code" class="surface-card">
         <h3 style="margin: 0 0 12px; font-size: 16px">{{ pickI18n(grp.floor.name_i18n, grp.floor.name) }} ({{ grp.rooms.length }})</h3>
         <div class="heatmap-grid">
@@ -534,29 +993,246 @@ function printStickers() {
     </div>
 
     <!-- TAB 4: Rooms & QR Tokens + Print Sticker Sheet -->
-    <div v-else>
+    <div v-else-if="subTab === 'rooms'">
       <div class="section-header" style="margin-bottom: 12px">
-        <input v-model="roomSearch" type="search" class="search-input" :placeholder="t.checklists.roomSearchPh" />
-        <button type="button" class="btn-primary" style="width: auto" @click="openStickerSheet">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <select v-model="floorFilter" class="lang-select">
+            <option value="">{{ t.checklists.allFloors }}</option>
+            <option v-for="f in boot.floors" :key="f.external_code" :value="f.external_code">
+              {{ pickI18n(f.name_i18n, f.name) }}
+            </option>
+          </select>
+          <input v-model="roomSearch" type="search" class="search-input" :placeholder="t.checklists.roomSearchPh" />
+        </div>
+        <button type="button" class="btn-primary" style="width: auto" @click="openStickerSheet()">
           <Printer :size="16" /> {{ t.checklists.printQrBtn }}
         </button>
       </div>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>#</th><th>Room</th><th>QR Token</th><th>Action</th></tr></thead>
+          <thead><tr><th>#</th><th>Room</th><th>Floor</th><th>QR Token</th><th>Action</th></tr></thead>
           <tbody>
             <tr v-for="r in filteredRooms.slice(0, 150)" :key="r.external_code">
               <td>{{ r.room_number || '—' }}</td>
               <td><strong>{{ pickI18n(r.name_i18n, r.name) }}</strong></td>
+              <td>{{ floorNameByCode.get(r.floor_code) || '—' }}</td>
               <td><code>{{ r.qr_token }}</code></td>
-              <td>
+              <td style="display: flex; gap: 6px">
                 <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 12px" @click="openRoom(r.qr_token)">
                   {{ t.checklists.openBtn }}
+                </button>
+                <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="openStickerSheet([r])">
+                  <Printer :size="13" />
                 </button>
               </td>
             </tr>
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- TAB 5: FULL SETUP (Floors, Rooms & QR, Templates / Time Slots / Items) -->
+    <div v-else-if="subTab === 'setup' && canManage">
+      <div v-if="setupMsg" class="warning-banner" style="background: #dcfce7; border-color: #86efac; color: #166534; margin-bottom: 10px">{{ setupMsg }}</div>
+      <div v-if="setupError" class="warning-banner" style="background: #fee2e2; border-color: #fca5a5; color: #991b1b; margin-bottom: 10px">{{ setupError }}</div>
+
+      <div class="tabs-bar">
+        <button type="button" class="tab-btn" :class="{ active: setupTab === 'floors' }" @click="setupTab = 'floors'">
+          {{ t.checklists.setupFloors }} ({{ boot.floors.length }})
+        </button>
+        <button type="button" class="tab-btn" :class="{ active: setupTab === 'rooms' }" @click="setupTab = 'rooms'">
+          {{ t.checklists.setupRooms }} ({{ boot.rooms.length }})
+        </button>
+        <button type="button" class="tab-btn" :class="{ active: setupTab === 'templates' }" @click="setupTab = 'templates'">
+          {{ t.checklists.setupTemplates }} ({{ boot.templates.length }})
+        </button>
+      </div>
+
+      <!-- Setup: Floors -->
+      <div v-if="setupTab === 'floors'">
+        <div class="section-header" style="margin-bottom: 10px">
+          <div style="font-weight: 700">{{ t.checklists.setupFloors }}</div>
+          <button type="button" class="btn-primary" style="width: auto" @click="openFloorModal()">
+            <Plus :size="15" /> {{ t.checklists.addFloor }}
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>{{ t.checklists.sortOrder }}</th><th>TH</th><th>EN</th><th>RU</th><th>Rooms</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="f in boot.floors" :key="f.id">
+                <td>{{ f.sort_order }}</td>
+                <td><strong>{{ f.name_i18n?.th || f.name }}</strong></td>
+                <td>{{ f.name_i18n?.en || f.name }}</td>
+                <td>{{ f.name_i18n?.ru || f.name }}</td>
+                <td><span class="status-badge badge-blue">{{ floorRoomCounts.get(f.external_code) || 0 }}</span></td>
+                <td style="display: flex; gap: 6px">
+                  <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="openFloorModal(f)">
+                    <Pencil :size="13" />
+                  </button>
+                  <button type="button" class="btn-danger-soft" style="padding: 4px 8px; font-size: 12px" @click="deleteFloor(f)">
+                    <Trash2 :size="13" />
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Setup: Rooms -->
+      <div v-else-if="setupTab === 'rooms'">
+        <div class="section-header" style="margin-bottom: 10px">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <select v-model="setupRoomFloor" class="lang-select">
+              <option value="">{{ t.checklists.allFloors }}</option>
+              <option v-for="f in boot.floors" :key="f.external_code" :value="f.external_code">
+                {{ pickI18n(f.name_i18n, f.name) }}
+              </option>
+            </select>
+            <input v-model="setupRoomSearch" type="search" class="search-input" :placeholder="t.checklists.roomSearchPh" />
+          </div>
+          <button type="button" class="btn-primary" style="width: auto" @click="openRoomModal()">
+            <Plus :size="15" /> {{ t.checklists.addRoom }}
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>#</th><th>Room</th><th>Floor</th><th>Template</th><th>QR Token</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="r in setupFilteredRooms.slice(0, 150)" :key="r.id">
+                <td>{{ r.room_number || '—' }}</td>
+                <td><strong>{{ pickI18n(r.name_i18n, r.name) }}</strong></td>
+                <td>{{ floorNameByCode.get(r.floor_code) || '—' }}</td>
+                <td>{{ tplNameByCode.get(r.template_code) || '—' }}</td>
+                <td><code>{{ r.qr_token }}</code></td>
+                <td style="display: flex; gap: 6px; flex-wrap: wrap">
+                  <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="openRoomModal(r)">
+                    <Pencil :size="13" />
+                  </button>
+                  <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" :title="t.checklists.regenQr" @click="regenRoomQr(r)">
+                    <RefreshCw :size="13" />
+                  </button>
+                  <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="openStickerSheet([r])">
+                    <Printer :size="13" />
+                  </button>
+                  <button type="button" class="btn-danger-soft" style="padding: 4px 8px; font-size: 12px" @click="deleteRoom(r)">
+                    <Trash2 :size="13" />
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Setup: Templates -> Time Slots -> Checklist Items -->
+      <div v-else>
+        <div class="surface-card" style="margin-bottom: 14px">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 10px">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+              <select v-model="selectedTemplateCode" class="lang-select" @change="selectedSetupSlotCode = ''">
+                <option v-for="tp in boot.templates" :key="tp.external_code" :value="tp.external_code">
+                  {{ pickI18n(tp.name_i18n, tp.name) }}{{ tp.photo_required ? ' 📷' : '' }}
+                </option>
+              </select>
+              <span v-if="selectedTemplateObj?.photo_required" class="status-badge badge-red">{{ t.checklists.photoRequired }}</span>
+              <button v-if="selectedTemplateObj" type="button" class="btn-secondary" style="padding: 5px 10px; font-size: 12px" @click="openTplModal(selectedTemplateObj)">
+                <Pencil :size="13" /> Edit
+              </button>
+              <button v-if="selectedTemplateObj" type="button" class="btn-danger-soft" style="padding: 5px 10px; font-size: 12px" @click="deleteTemplate(selectedTemplateObj)">
+                <Trash2 :size="13" />
+              </button>
+            </div>
+            <button type="button" class="btn-primary" style="width: auto" @click="openTplModal()">
+              <Plus :size="15" /> {{ t.checklists.addTemplate }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Time Slots -->
+        <div v-if="selectedTemplateCode" class="surface-card" style="margin-bottom: 14px">
+          <div class="section-header" style="margin-bottom: 10px">
+            <h4 style="margin: 0">{{ t.checklists.timeSlots }} ({{ templateSlots.length }})</h4>
+            <button type="button" class="btn-primary" style="width: auto; padding: 6px 12px; font-size: 13px" @click="openSlotModal()">
+              <Plus :size="14" /> {{ t.checklists.addSlot }}
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>{{ t.checklists.sortOrder }}</th><th>Slot</th><th>Time</th><th>Items</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr v-if="templateSlots.length === 0"><td colspan="5" style="text-align: center; color: #64748b">—</td></tr>
+                <tr
+                  v-for="s in templateSlots"
+                  :key="s.id"
+                  :style="selectedSetupSlotCode === s.external_code ? 'background: #eff6ff' : ''"
+                  style="cursor: pointer"
+                  @click="selectedSetupSlotCode = selectedSetupSlotCode === s.external_code ? '' : s.external_code"
+                >
+                  <td>{{ s.sort_order }}</td>
+                  <td><strong>{{ pickI18n(s.name_i18n, s.name) }}</strong></td>
+                  <td>{{ s.time_from || '—' }} – {{ s.time_to || '—' }}</td>
+                  <td><span class="status-badge badge-teal">{{ slotItemCount(s.external_code) }}</span></td>
+                  <td style="display: flex; gap: 6px" @click.stop>
+                    <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="openSlotModal(s)">
+                      <Pencil :size="13" />
+                    </button>
+                    <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" :title="t.checklists.cloneSlot" @click="openCloneModal(s)">
+                      <Copy :size="13" />
+                    </button>
+                    <button type="button" class="btn-danger-soft" style="padding: 4px 8px; font-size: 12px" @click="deleteSlot(s)">
+                      <Trash2 :size="13" />
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Checklist Items -->
+        <div v-if="selectedTemplateCode" class="surface-card">
+          <div class="section-header" style="margin-bottom: 10px">
+            <h4 style="margin: 0">
+              {{ t.checklists.checklistItems }} ({{ templateItems.length }})
+              <span v-if="selectedSetupSlotCode" style="font-size: 12px; color: #64748b"> — filtered by slot</span>
+            </h4>
+            <div style="display: flex; gap: 8px">
+              <button v-if="selectedSetupSlotCode" type="button" class="btn-secondary" style="padding: 6px 10px; font-size: 12px" @click="selectedSetupSlotCode = ''">
+                {{ t.checklists.allSlots }}
+              </button>
+              <button type="button" class="btn-primary" style="width: auto; padding: 6px 12px; font-size: 13px" @click="openItemModal()">
+                <Plus :size="14" /> {{ t.checklists.addItem }}
+              </button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>{{ t.checklists.sortOrder }}</th><th>Item</th><th>Group</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr v-if="templateItems.length === 0"><td colspan="4" style="text-align: center; color: #64748b">—</td></tr>
+                <tr v-for="it in templateItems" :key="it.id">
+                  <td>{{ it.sort_order }}</td>
+                  <td><strong>{{ pickI18n(it.name_i18n, it.name) }}</strong></td>
+                  <td>{{ it.group_name || '—' }}</td>
+                  <td style="display: flex; gap: 6px">
+                    <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="openItemModal(it)">
+                      <Pencil :size="13" />
+                    </button>
+                    <button type="button" class="btn-danger-soft" style="padding: 4px 8px; font-size: 12px" @click="deleteItem(it)">
+                      <Trash2 :size="13" />
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -634,6 +1310,141 @@ function printStickers() {
           <input v-model="repairModal.exact_location" type="text" class="field-input" />
         </div>
         <button type="button" class="btn-primary" @click="submitQuickRepair">{{ t.tickets.submit }}</button>
+      </div>
+    </div>
+
+    <!-- Floor Modal -->
+    <div v-if="floorModal.open" class="modal-backdrop" @click.self="floorModal.open = false">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>{{ floorModal.id ? t.checklists.editFloor : t.checklists.addFloor }}</h3>
+          <button type="button" class="btn-secondary" @click="floorModal.open = false"><X :size="16" /></button>
+        </div>
+        <form @submit.prevent="saveFloor">
+          <div class="field-group"><label class="field-label">Name (TH) *</label><input v-model="floorModal.name_th" type="text" class="field-input" required /></div>
+          <div class="field-group"><label class="field-label">Name (EN)</label><input v-model="floorModal.name_en" type="text" class="field-input" /></div>
+          <div class="field-group"><label class="field-label">Name (RU)</label><input v-model="floorModal.name_ru" type="text" class="field-input" /></div>
+          <div class="field-group"><label class="field-label">{{ t.checklists.sortOrder }}</label><input v-model.number="floorModal.sort_order" type="number" class="field-input" /></div>
+          <button type="submit" class="btn-primary">{{ t.save }}</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Room Modal -->
+    <div v-if="roomModal.open" class="modal-backdrop" @click.self="roomModal.open = false">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>{{ roomModal.id ? t.checklists.editRoom : t.checklists.addRoom }}</h3>
+          <button type="button" class="btn-secondary" @click="roomModal.open = false"><X :size="16" /></button>
+        </div>
+        <form @submit.prevent="saveRoom">
+          <div class="field-group"><label class="field-label">Room #</label><input v-model="roomModal.room_number" type="text" class="field-input" /></div>
+          <div class="field-group"><label class="field-label">Name (TH) *</label><input v-model="roomModal.name_th" type="text" class="field-input" required /></div>
+          <div class="field-group"><label class="field-label">Name (EN)</label><input v-model="roomModal.name_en" type="text" class="field-input" /></div>
+          <div class="field-group"><label class="field-label">Name (RU)</label><input v-model="roomModal.name_ru" type="text" class="field-input" /></div>
+          <div class="field-group">
+            <label class="field-label">{{ t.checklists.setupFloors }}</label>
+            <select v-model="roomModal.floor_code" class="field-input">
+              <option value="">—</option>
+              <option v-for="f in boot.floors" :key="f.external_code" :value="f.external_code">{{ pickI18n(f.name_i18n, f.name) }}</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Template</label>
+            <select v-model="roomModal.template_code" class="field-input">
+              <option value="">—</option>
+              <option v-for="tp in boot.templates" :key="tp.external_code" :value="tp.external_code">{{ pickI18n(tp.name_i18n, tp.name) }}</option>
+            </select>
+          </div>
+          <button type="submit" class="btn-primary">{{ t.save }}</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Template Modal -->
+    <div v-if="tplModal.open" class="modal-backdrop" @click.self="tplModal.open = false">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>{{ tplModal.id ? 'Edit Template' : t.checklists.addTemplate }}</h3>
+          <button type="button" class="btn-secondary" @click="tplModal.open = false"><X :size="16" /></button>
+        </div>
+        <form @submit.prevent="saveTemplate">
+          <div class="field-group"><label class="field-label">Name (TH) *</label><input v-model="tplModal.name_th" type="text" class="field-input" required /></div>
+          <div class="field-group"><label class="field-label">Name (EN)</label><input v-model="tplModal.name_en" type="text" class="field-input" /></div>
+          <div class="field-group"><label class="field-label">Name (RU)</label><input v-model="tplModal.name_ru" type="text" class="field-input" /></div>
+          <div class="field-group">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600">
+              <input v-model="tplModal.photo_required" type="checkbox" /> {{ t.checklists.photoRequired }}
+            </label>
+          </div>
+          <div class="field-group"><label class="field-label">{{ t.checklists.sortOrder }}</label><input v-model.number="tplModal.sort_order" type="number" class="field-input" /></div>
+          <button type="submit" class="btn-primary">{{ t.save }}</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Slot Modal -->
+    <div v-if="slotModal.open" class="modal-backdrop" @click.self="slotModal.open = false">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>{{ slotModal.id ? 'Edit Time Slot' : t.checklists.addSlot }}</h3>
+          <button type="button" class="btn-secondary" @click="slotModal.open = false"><X :size="16" /></button>
+        </div>
+        <form @submit.prevent="saveSlot">
+          <div class="field-group"><label class="field-label">Name (TH) *</label><input v-model="slotModal.name_th" type="text" class="field-input" required /></div>
+          <div class="field-group"><label class="field-label">Name (EN)</label><input v-model="slotModal.name_en" type="text" class="field-input" /></div>
+          <div class="field-group"><label class="field-label">Name (RU)</label><input v-model="slotModal.name_ru" type="text" class="field-input" /></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <div class="field-group"><label class="field-label">{{ t.checklists.timeFrom }}</label><input v-model="slotModal.time_from" type="time" class="field-input" /></div>
+            <div class="field-group"><label class="field-label">{{ t.checklists.timeTo }}</label><input v-model="slotModal.time_to" type="time" class="field-input" /></div>
+          </div>
+          <div class="field-group"><label class="field-label">{{ t.checklists.sortOrder }}</label><input v-model.number="slotModal.sort_order" type="number" class="field-input" /></div>
+          <button type="submit" class="btn-primary">{{ t.save }}</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Clone Slot Modal -->
+    <div v-if="cloneModal.open" class="modal-backdrop" @click.self="cloneModal.open = false">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>{{ t.checklists.cloneSlot }}: {{ cloneModal.source_name }}</h3>
+          <button type="button" class="btn-secondary" @click="cloneModal.open = false"><X :size="16" /></button>
+        </div>
+        <form @submit.prevent="submitCloneSlot">
+          <div class="field-group">
+            <label class="field-label">Target Template</label>
+            <select v-model="cloneModal.target_template_code" class="field-input">
+              <option v-for="tp in boot.templates" :key="tp.external_code" :value="tp.external_code">{{ pickI18n(tp.name_i18n, tp.name) }}</option>
+            </select>
+          </div>
+          <button type="submit" class="btn-primary">{{ t.checklists.cloneSlot }}</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Item Modal -->
+    <div v-if="itemModal.open" class="modal-backdrop" @click.self="itemModal.open = false">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>{{ itemModal.id ? 'Edit Item' : t.checklists.addItem }}</h3>
+          <button type="button" class="btn-secondary" @click="itemModal.open = false"><X :size="16" /></button>
+        </div>
+        <form @submit.prevent="saveItem">
+          <div class="field-group">
+            <label class="field-label">{{ t.checklists.timeSlots }}</label>
+            <select v-model="itemModal.slot_code" class="field-input">
+              <option value="">—</option>
+              <option v-for="s in templateSlots" :key="s.external_code" :value="s.external_code">{{ pickI18n(s.name_i18n, s.name) }}</option>
+            </select>
+          </div>
+          <div class="field-group"><label class="field-label">Name (TH) *</label><input v-model="itemModal.name_th" type="text" class="field-input" required /></div>
+          <div class="field-group"><label class="field-label">Name (EN)</label><input v-model="itemModal.name_en" type="text" class="field-input" /></div>
+          <div class="field-group"><label class="field-label">Name (RU)</label><input v-model="itemModal.name_ru" type="text" class="field-input" /></div>
+          <div class="field-group"><label class="field-label">Group</label><input v-model="itemModal.group_name" type="text" class="field-input" /></div>
+          <div class="field-group"><label class="field-label">{{ t.checklists.sortOrder }}</label><input v-model.number="itemModal.sort_order" type="number" class="field-input" /></div>
+          <button type="submit" class="btn-primary">{{ t.save }}</button>
+        </form>
       </div>
     </div>
   </div>
