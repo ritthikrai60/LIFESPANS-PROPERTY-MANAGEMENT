@@ -1,6 +1,6 @@
 export const APP_INFO = {
   name: 'Veda Ops Platform',
-  version: 'v0.5.5',
+  version: 'v0.5.6',
   releaseDate: '2026-12-21',
   stack: 'Vue 3 · Vite · Node.js · PostgreSQL 16 · Offline PWA',
   repoUrl: 'https://github.com/ritthikrai60/LIFESPANS-PROPERTY-MANAGEMENT'
@@ -8,9 +8,36 @@ export const APP_INFO = {
 
 export const CHANGELOG = [
   {
-    version: 'v0.5.5',
+    version: 'v0.5.6',
     date: '2026-12-21',
     tag: 'Latest',
+    title: {
+      th: 'CRUD หมวดค่าใช้จ่าย (Cost Items) & คู่ค้า/ร้านค้า (Suppliers)',
+      en: 'Full CRUD for Cost Items & Suppliers in Procurement',
+      ru: 'Полный CRUD статей затрат и поставщиков в закупках'
+    },
+    highlights: {
+      th: [
+        'แปลงแท็บ "หมวดค่าใช้จ่าย & คู่ค้า" เป็นตาราง CRUD 2 ส่วน รองรับชื่อ TH / EN / RU',
+        'เพิ่ม API POST / PATCH / DELETE /api/procurement/cost-items และ /api/procurement/suppliers',
+        'อัปเดตดรอปดาวน์ในหน้าสร้างและแก้ไขใบขอซื้ออัตโนมัติทันทีที่เพิ่ม/แก้ไข'
+      ],
+      en: [
+        'Upgraded Cost Items & Suppliers tab into full TH/EN/RU CRUD tables',
+        'Added POST / PATCH / DELETE APIs for /api/procurement/cost-items and /api/procurement/suppliers',
+        'Purchase Request dropdowns refresh immediately after changes'
+      ],
+      ru: [
+        'Вкладка «Статьи и поставщики» обновлена до таблиц CRUD (TH/EN/RU)',
+        'Добавлены API POST / PATCH / DELETE для статей затрат и поставщиков',
+        'Выпадающие списки в заявках на закупку обновляются автоматически'
+      ]
+    }
+  },
+  {
+    version: 'v0.5.5',
+    date: '2026-12-21',
+    tag: 'Release',
     title: {
       th: 'หน้าต่างดูรายละเอียดใบขอซื้อ & วัสดุ + คอมเมนต์ติดตามงาน',
       en: 'Procurement Request & Material Detail Modals with Comments',

@@ -197,7 +197,8 @@ const MESSAGES = {
       justLabel: 'รายการที่ขอซื้อ / เหตุผล *', submitBtn: 'ส่งใบขอซื้อ',
       matName: 'ชื่อวัสดุ / อะไหล่ *', matUnit: 'หน่วยนับ', matQty: 'จำนวนเริ่มต้น', matMin: 'จุดเตือนสต็อกต่ำ',
       detailTitle: 'รายละเอียดใบขอซื้อ', budgetLabel: 'งบประมาณที่อนุมัติ', requestedAt: 'วันที่ขอ',
-      receivedAt: 'วันที่รับของ', cancelBtn: 'ยกเลิกใบขอซื้อ', editMatTitle: 'แก้ไขข้อมูลวัสดุ', saveChanges: 'บันทึกการแก้ไข'
+      receivedAt: 'วันที่รับของ', cancelBtn: 'ยกเลิกใบขอซื้อ', editMatTitle: 'แก้ไขข้อมูลวัสดุ', saveChanges: 'บันทึกการแก้ไข',
+      addCostBtn: 'เพิ่มหมวดค่าใช้จ่าย', addSupplierBtn: 'เพิ่มคู่ค้า/ร้านค้า', emptySuppliers: 'ยังไม่มีรายชื่อคู่ค้า กด "+ เพิ่มคู่ค้า/ร้านค้า" เพื่อเริ่มต้น'
     },
     users: {
       tabStaff: 'บุคลากร', tabAccounts: 'บัญชีผู้ใช้ & RBAC', tabDepts: 'แผนก', tabObjects: 'อาคาร/วิลล่า',
@@ -383,7 +384,8 @@ const MESSAGES = {
       justLabel: 'Items / Justification *', submitBtn: 'Submit Request',
       matName: 'Material Name *', matUnit: 'Unit', matQty: 'Initial Qty', matMin: 'Min Stock Alert',
       detailTitle: 'Purchase Request', budgetLabel: 'Approved Budget', requestedAt: 'Requested',
-      receivedAt: 'Received', cancelBtn: 'Cancel Request', editMatTitle: 'Edit Material', saveChanges: 'Save Changes'
+      receivedAt: 'Received', cancelBtn: 'Cancel Request', editMatTitle: 'Edit Material', saveChanges: 'Save Changes',
+      addCostBtn: 'Add Cost Item', addSupplierBtn: 'Add Supplier', emptySuppliers: 'No suppliers yet — click "+ Add Supplier" to add one.'
     },
     users: {
       tabStaff: 'Staff', tabAccounts: 'Accounts & RBAC', tabDepts: 'Departments', tabObjects: 'Buildings / Villas',
@@ -569,7 +571,8 @@ const MESSAGES = {
       justLabel: 'Список / Обоснование *', submitBtn: 'Отправить заявку',
       matName: 'Название материала *', matUnit: 'Ед. изм.', matQty: 'Нач. остаток', matMin: 'Мин. порог',
       detailTitle: 'Детали заявки', budgetLabel: 'Утверждённый бюджет', requestedAt: 'Создано',
-      receivedAt: 'Принято', cancelBtn: 'Отменить заявку', editMatTitle: 'Редактировать материал', saveChanges: 'Сохранить изменения'
+      receivedAt: 'Принято', cancelBtn: 'Отменить заявку', editMatTitle: 'Редактировать материал', saveChanges: 'Сохранить изменения',
+      addCostBtn: 'Добавить статью', addSupplierBtn: 'Добавить поставщика', emptySuppliers: 'Поставщиков пока нет — нажмите «+ Добавить поставщика».'
     },
     users: {
       tabStaff: 'Сотрудники', tabAccounts: 'Учётные записи и права', tabDepts: 'Отделы', tabObjects: 'Объекты',

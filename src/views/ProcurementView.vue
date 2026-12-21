@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { Plus, MessageSquare, X } from 'lucide-vue-next'
+import { Plus, MessageSquare, Pencil, Trash2, X } from 'lucide-vue-next'
 import { apiRequest } from '../api/client.js'
 import { t, currentLang, pickI18n, translateStatus, statusBadgeClass } from '../i18n/index.js'
 
@@ -45,6 +45,55 @@ const savingDetail = ref(false)
 const matDetail = ref(null)
 const matDetailForm = ref({ name: '', unit: '', stock_qty: 0, min_qty: 0 })
 const savingMat = ref(false)
+
+// Cost Items / Suppliers Ref Modal
+const refModal = ref({ open: false, kind: 'cost-items', id: null, name_th: '', name_en: '', name_ru: '' })
+const savingRef = ref(false)
+
+function openRefModal(kind, row = null) {
+  if (row) {
+    refModal.value = {
+      open: true,
+      kind,
+      id: row.id,
+      name_th: row.name_i18n?.th || row.name || '',
+      name_en: row.name_i18n?.en || row.name || '',
+      name_ru: row.name_i18n?.ru || row.name || ''
+    }
+  } else {
+    refModal.value = { open: true, kind, id: null, name_th: '', name_en: '', name_ru: '' }
+  }
+}
+
+async function saveRef() {
+  const baseName = refModal.value.name_th || refModal.value.name_en || refModal.value.name_ru
+  if (!baseName.trim()) return
+  savingRef.value = true
+  try {
+    const payload = {
+      name: baseName.trim(),
+      name_th: refModal.value.name_th.trim(),
+      name_en: refModal.value.name_en.trim(),
+      name_ru: refModal.value.name_ru.trim()
+    }
+    const base = `/api/procurement/${refModal.value.kind}`
+    if (refModal.value.id) {
+      await apiRequest(`${base}/${refModal.value.id}`, { method: 'PATCH', body: payload })
+    } else {
+      await apiRequest(base, { method: 'POST', body: payload })
+    }
+    refModal.value.open = false
+    await loadData()
+  } finally {
+    savingRef.value = false
+  }
+}
+
+async function deleteRef(kind, row) {
+  if (!confirm(`Delete "${pickI18n(row.name_i18n, row.name)}"?`)) return
+  await apiRequest(`/api/procurement/${kind}/${row.id}`, { method: 'DELETE' })
+  await loadData()
+}
 
 async function loadData() {
   const res = await apiRequest('/api/procurement/overview')
@@ -274,16 +323,78 @@ async function adjustStock(mat, delta) {
       </table>
     </div>
 
-    <!-- TAB 3: Cost Items & Suppliers -->
-    <div v-else class="surface-card">
-      <h3 style="margin-top: 0">{{ t.procurement.costLabel }} ({{ data.costItems.length }})</h3>
-      <ul>
-        <li v-for="c in data.costItems" :key="c.id">{{ pickI18n(c.name_i18n, c.name) }}</li>
-      </ul>
-      <h3>{{ t.procurement.supplierLabel }} ({{ data.suppliers.length }})</h3>
-      <ul>
-        <li v-for="s in data.suppliers" :key="s.id">{{ pickI18n(s.name_i18n, s.name) }}</li>
-      </ul>
+    <!-- TAB 3: Cost Items & Suppliers CRUD -->
+    <div v-else style="display: flex; flex-direction: column; gap: 14px">
+      <div class="surface-card">
+        <div class="section-header" style="margin-bottom: 10px">
+          <h3 style="margin: 0">{{ t.procurement.costLabel }} ({{ data.costItems.length }})</h3>
+          <button type="button" class="btn-primary" style="width: auto; padding: 6px 12px; font-size: 13px" @click="openRefModal('cost-items')">
+            <Plus :size="14" /> {{ t.procurement.addCostBtn }}
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Code</th><th>TH</th><th>EN</th><th>RU</th><th>Action</th></tr></thead>
+            <tbody>
+              <tr v-for="c in data.costItems" :key="c.id">
+                <td><code>{{ c.external_code }}</code></td>
+                <td><strong>{{ c.name_i18n?.th || c.name }}</strong></td>
+                <td>{{ c.name_i18n?.en || c.name }}</td>
+                <td>{{ c.name_i18n?.ru || c.name }}</td>
+                <td style="display: flex; gap: 6px">
+                  <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="openRefModal('cost-items', c)"><Pencil :size="13" /></button>
+                  <button type="button" class="btn-danger-soft" style="padding: 4px 8px; font-size: 12px" @click="deleteRef('cost-items', c)"><Trash2 :size="13" /></button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="surface-card">
+        <div class="section-header" style="margin-bottom: 10px">
+          <h3 style="margin: 0">{{ t.procurement.supplierLabel }} ({{ data.suppliers.length }})</h3>
+          <button type="button" class="btn-primary" style="width: auto; padding: 6px 12px; font-size: 13px" @click="openRefModal('suppliers')">
+            <Plus :size="14" /> {{ t.procurement.addSupplierBtn }}
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Code</th><th>TH</th><th>EN</th><th>RU</th><th>Action</th></tr></thead>
+            <tbody>
+              <tr v-if="data.suppliers.length === 0">
+                <td colspan="5" style="text-align: center; color: #64748b">{{ t.procurement.emptySuppliers }}</td>
+              </tr>
+              <tr v-for="s in data.suppliers" :key="s.id">
+                <td><code>{{ s.external_code }}</code></td>
+                <td><strong>{{ s.name_i18n?.th || s.name }}</strong></td>
+                <td>{{ s.name_i18n?.en || s.name }}</td>
+                <td>{{ s.name_i18n?.ru || s.name }}</td>
+                <td style="display: flex; gap: 6px">
+                  <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 12px" @click="openRefModal('suppliers', s)"><Pencil :size="13" /></button>
+                  <button type="button" class="btn-danger-soft" style="padding: 4px 8px; font-size: 12px" @click="deleteRef('suppliers', s)"><Trash2 :size="13" /></button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cost Item / Supplier Modal -->
+    <div v-if="refModal.open" class="modal-backdrop" @click.self="refModal.open = false">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>{{ refModal.id ? 'Edit' : '+' }} {{ refModal.kind === 'cost-items' ? t.procurement.costLabel : t.procurement.supplierLabel }}</h3>
+          <button type="button" class="btn-secondary" @click="refModal.open = false"><X :size="16" /></button>
+        </div>
+        <form @submit.prevent="saveRef">
+          <div class="field-group"><label class="field-label">Name (TH) *</label><input v-model="refModal.name_th" type="text" class="field-input" required /></div>
+          <div class="field-group"><label class="field-label">Name (EN)</label><input v-model="refModal.name_en" type="text" class="field-input" /></div>
+          <div class="field-group"><label class="field-label">Name (RU)</label><input v-model="refModal.name_ru" type="text" class="field-input" /></div>
+          <button type="submit" class="btn-primary" :disabled="savingRef">{{ t.save }}</button>
+        </form>
+      </div>
     </div>
 
     <!-- Purchase Request Detail Modal -->
